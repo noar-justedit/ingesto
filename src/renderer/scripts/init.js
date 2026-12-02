@@ -88,6 +88,9 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   // Auto-scan on startup if destinations are already set
   if(S.dests.length > 0) scanCounter();
   applyKioskMode();   // kiosk is always off at launch (see above): draws the standard screen
+  // The purge of the computer's history, when it is switched on: once, at
+  // launch, before the list is drawn.
+  if(S.historyPurge){ try{ await window.ingesto.historyLocalPurge(S.historyPurgeDays); }catch(e){ console.error('history purge', e); } }
   // The destinations persist between launches, so the log can be filled from
   // the reports on those drives before anything is ingested.
   refreshSessionLog();

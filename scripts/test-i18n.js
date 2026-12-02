@@ -42,6 +42,21 @@ console.log('\nthe engine');
   for (const cls of ['.vc-name', '.zi-name', '.src-info-name', '.tok-txt', '.md-note', '.mdn-ed', '.mdn-src', '.mdn-ft', '#pf-ov .m', '.tf-file'])
     ok(ENGINE.includes(cls), `user data ${cls} is never translated`);
   ok(/'<div class="mem-name"' \+ \(p \? ' data-i18n-skip' : ''\)/.test(REND), 'a saved template keeps its name, an empty slot is translated');
+  // 2.15.0: a field holding user data (the notes of a card) keeps what is
+  // typed in it, but its hint ("Shooting notes, lens info, location…") and
+  // its name are the interface's. Checked in the real window by
+  // docs/notes/i18n (the notes tool); here, that the engine still does it.
+  ok(/var FIELD_HINTS = \['placeholder', 'data-ph', 'aria-label'\];/.test(ENGINE) &&
+     /if \(isUserField\(el\)\) translateAttrs\(el, true\);\s*return;/.test(ENGINE),
+     'the hint of a notes field is translated, and nothing inside it is looked at');
+  // 2.15.2: during an ingest the notes editor is locked
+  // (contenteditable="false") and its hint went back to English.
+  { const f = (ENGINE.match(/function isUserField\(el\) \{[\s\S]*?\n  \}/) || [''])[0];
+    ok(/el\.hasAttribute\('contenteditable'\)/.test(f) && !/=== 'true'/.test(f) && /el\.parentElement\.closest\(USER_DATA\)/.test(f),
+       'a notes field is one whether it can be typed in or is locked'); }
+  ok(/m\.type === 'attributes'\) translateAttrs\(m\.target, isUserField\(m\.target\)\)/.test(ENGINE),
+     'a hint the code sets on a field later is translated too');
+  ok(/if \(!fieldOnly && el\.closest && el\.closest\(USER_DATA\)\) return;/.test(ENGINE), 'any other attribute of user data is left alone');
   // 2.9.1: records of nodes the code has replaced are dropped, or a day of
   // ingests in French keeps every progress label ever shown in memory.
   ok(/function sweep\(\)[\s\S]{0,400}isConnected/.test(ENGINE) && /if \(sinceSweep > \d+\) sweep\(\);/.test(ENGINE),

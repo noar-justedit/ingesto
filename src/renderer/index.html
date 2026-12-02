@@ -112,14 +112,24 @@ value="001">
   </div>
   <div class="rl"><b id="tf-ring-title">INGEST QUEUE</b><span id="tf-ring-lbl">-</span></div>
 </div>
+<!-- The title and its counts are one group, 28 px high like every title row:
+     when the tools go onto a second line, the title stays where the titles
+     of the other columns are. -->
+<div class="vh-title">
 <h2 id="center-title">Mounted Volumes</h2>
 <div class="vcnt" id="vcnt">-</div>
 <div class="vcnt vcnt-hidden" id="vcnt-hidden" style="display:none;"></div>
+</div>
 
-<button class="pillbtn" id="fb-system" style="margin-left:auto;">HIDE SYSTEM</button>
+<!-- The volume tools are one group, at the right of the row. On a narrow window
+     they go onto a second line TOGETHER, still at the right, instead of leaving
+     one icon alone under the title. -->
+<div class="vh-tools">
+<button class="pillbtn" id="fb-system">HIDE SYSTEM</button>
 <button class="pillbtn" id="fb-network">HIDE NETWORK</button>
 <button class="pillbtn" aria-label="Show or hide the volumes you have hidden" id="fb-showhidden" data-tip="Show/hide volumes you've manually hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
 <button aria-label="Refresh the mounted volumes" id="refresh-btn" data-tip="Refresh mounted volumes"><span class="rfr-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span></button>
+</div>
 </div>
 <!-- Live figures for the whole ingest. They belong next to the queue they
      describe, not two panes away. -->
@@ -145,6 +155,9 @@ value="001">
 <div id="sess-card" style="display:none;">
   <div class="sess-hd">
     <span class="sess-lbl">INGEST HISTORY</span>
+    <!-- Drives: read back from the reports on the destinations loaded.
+         Computer: kept by this computer, whatever becomes of the drives. -->
+    <div class="sess-src" role="radiogroup" aria-label="History shown"><button type="button" class="ss-opt on" role="radio" aria-checked="true" data-js="history-drives" data-v="drives">Drives</button><button type="button" class="ss-opt" role="radio" aria-checked="false" data-js="history-computer" data-v="computer">Computer</button></div>
     <span style="flex-grow:1;"></span>
     <span class="sess-sum" id="sess-sum"></span>
     <!-- lucide.dev · eraser -->
@@ -155,9 +168,13 @@ value="001">
     </button>
   </div>
   <div class="sess-list scroll" id="sess-list"></div>
-  <div class="sess-ft">
+  <div class="sess-ft" id="sess-ft-drives">
     <span>Read back from the reports written on the destinations, so it survives a restart.</span>
     <button class="mini" id="sess-open">Open report</button>
+  </div>
+  <div class="sess-ft" id="sess-ft-computer" style="display:none;">
+    <span>Kept on this computer: it stays when a drive is erased or unplugged.</span>
+    <button class="mini" id="sess-export">Export</button>
   </div>
 </div>
 <div id="center-controls">
@@ -215,9 +232,9 @@ value="001">
 
 
 <div id="dst-setup">
-<div class="sec-title sec-strong sec-green" style="padding:10px 0 6px;">Folder Structure</div>
-<div class="tpl-section lockable">
-<div class="tpl-hd">
+<div class="sec-title sec-strong sec-green fs-title">Folder Structure
+<span style="flex:1"></span>
+<div class="tpl-hd lockable">
   <span class="tipwrap">
     <button class="tpl-ins" id="ins-btn" aria-haspopup="menu" aria-expanded="false">Insert
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -251,12 +268,14 @@ value="001">
     <span class="tip" role="tooltip">Starts a subfolder : everything after / is the card&#39;s own folder.</span>
   </span>
 </div>
+</div>
+<div class="tpl-section lockable">
 <div class="tpl-box" id="tpl-box" title="Double-click to type the template by hand"></div>
 <input class="tpl-raw" id="tpl-raw" type="text" style="display:none;"
 aria-label="Type the folder template by hand"
 placeholder="{counter}_{cardname}_{operator}_{camera}_{YY}{MM}{DD}_{HH}{MIN}">
 </div>
-<div class="sec-title sec-strong sec-green" style="padding:8px 0 4px;display:flex;align-items:center;gap:8px;">Templates
+<div class="sec-title sec-strong sec-green" style="gap:8px;">Templates
 <span style="flex:1"></span>
 <button data-js="save-template-quick" class="tpl-io-btn lockable" aria-label="Save the current template" title="Save the current template"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg></button>
 <span class="tpl-io-sep"></span>
@@ -617,6 +636,17 @@ Save
 <div class="set-sep"></div>
 <div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="Full report" id="rf-full" checked><span class="slider"></span></label><span class="set-sub-lbl">Full report</span><span class="set-sub-hint">· list every ingested file</span></div>
 <div class="set-subnote" id="rf-full-note"></div>
+</div>
+</div>
+
+<div class="set-section">
+<div class="set-hd"><label class="switch"><input type="checkbox" aria-label="Ingest History" id="hist-toggle" checked><span class="slider"></span></label><span class="set-sec-title">Ingest History</span></div>
+<div class="set-desc">Keeps a copy of every ingest on this computer</div>
+<!-- Always shown: what is already kept can be deleted with the history switched off. -->
+<div class="set-details" id="hist-details" style="display:block;">
+<div class="set-subrow hist-kept"><span class="set-sub-hint" id="hist-kept"></span><button class="mini" id="hist-delete">Delete history</button></div>
+<div class="set-sep"></div>
+<div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="Auto purge" id="hist-purge"><span class="slider"></span></label><span class="set-sub-lbl">Auto purge</span><span class="set-sub-hint">· delete ingests older than</span><input id="hist-days" class="hist-days" type="text" inputmode="numeric" maxlength="4" value="30" aria-label="Days" data-i18n-skip><span class="set-sub-hint hist-unit">days</span></div>
 </div>
 </div>
 

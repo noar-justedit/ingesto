@@ -94,6 +94,10 @@ const SETTINGS = [
   { key:'handoffEnabled', cat:null, valid: isBool },
   { key:'handoffCommand', cat:null, valid: isText },
   { key:'exportInclude', cat:null, valid: isPlainObject },
+  // The history kept on this computer: about this computer, never exported.
+  { key:'historyLocal', cat:null, valid: isBool },
+  { key:'historyPurge', cat:null, valid: isBool },
+  { key:'historyPurgeDays', cat:null, valid: v => Number.isInteger(v) && v >= 1 && v <= 3650 },
 ];
 
 // The default of each setting: S as state.js creates it, before anything is
@@ -163,6 +167,7 @@ function showSettings() {
     if (typeof S.exportInclude[key] === 'boolean') check(id, S.exportInclude[key]);
   renderCounterWidth();
   renderFolderNames();
+  renderHistorySettings();
   if (S.fileFilter && S.fileFilterFormats) renderFilterList();
   updateSettingsDetails();
 }

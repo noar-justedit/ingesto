@@ -100,7 +100,7 @@ console.log('\nwhat the preferences file holds comes back the same');
     'historyClearedAt','lastTemplate','noteMode','activePreset','writeSentinel','writeReport','counterWidth','reportHtml',
     'reportCsv','reportJson','reportFull','writeChecksum','cksumList','cksumMhl','ascMhl','ntfyEnabled','ntfyServer',
     'ntfyTopic','hookEnabled','exportInclude','hookCommand','handoffEnabled','handoffCommand','fileFilterFormats',
-    'copyEmptyFolders','reorganizeFiles','folderNames'];
+    'copyEmptyFolders','reorganizeFiles','folderNames','historyLocal','historyPurge','historyPurgeDays'];
   const missing = KEPT.filter(k => !(k in file));
   ok(missing.length === 0, 'no field of the earlier preferences file is lost' + (missing.length ? ' : ' + missing.join(', ') : ''));
   ok(!('fileFilter' in file), 'the filter main switch is not saved (it is off at each launch)');
@@ -138,6 +138,23 @@ console.log('\nFolder Names: the rule the language gave, until it is chosen (2.1
      'read before the template and the presets, which are read under it');
   const out = T.settingsForFile({ to: 'export', cats: { namingTemplate: true } });
   ok(out.folderNames === 'flexible' || out.folderNames === 'strict', 'it travels with the naming template');
+}
+
+console.log('\nthe history kept on this computer (2.15.0)');
+{
+  const T = freshWindow();
+  ok(T.S.historyLocal === true && T.S.historyPurge === false && T.S.historyPurgeDays === 30, 'kept, not purged, 30 days: the defaults');
+  T.applySettings({ historyLocal: false, historyPurge: true, historyPurgeDays: 90 }, { from: 'prefs' });
+  ok(T.S.historyLocal === false && T.S.historyPurge === true && T.S.historyPurgeDays === 90, 'what was chosen comes back');
+  for (const bad of [0, -3, 4000, 7.5, '60', null]) {
+    T.applySettings({ historyPurge: true, historyPurgeDays: bad }, { from: 'prefs' });
+    ok(T.S.historyPurgeDays === 30, `${JSON.stringify(bad)} days is not a number of days: 30`);
+  }
+  T.applySettings({ historyLocal: false, historyPurge: true, historyPurgeDays: 5 },
+                  { from: 'export', cats: { copyMode: true, ingestReport: true, namingTemplate: true, fileFilter: true, namingPresets: true, cardTracking: true, writeChecksum: true } });
+  ok(T.S.historyPurge === true && T.S.historyPurgeDays === 30, 'an imported settings file never changes them: they are about this computer');
+  const out = T.settingsForFile({ to: 'export', cats: { copyMode: true, ingestReport: true, namingTemplate: true, fileFilter: true, namingPresets: true, cardTracking: true, writeChecksum: true } });
+  ok(!Object.keys(out).some(k => /^history/.test(k)), 'and an exported one does not carry them');
 }
 
 console.log('\nimport: the file says what it carries, and the same rule applies');

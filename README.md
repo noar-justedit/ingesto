@@ -168,6 +168,10 @@ Three columns: what you copy, what is happening, where it goes.
 - A small green **(A)** beside a label means ingesto read the value off the
   card; a grey **(M)** means it was typed, on this card or carried over from
   the previous one.
+- Under the name of a loaded card: its **total size**, its **clips** and its
+  files. Clips are counted per format (a RED clip is its `.RDC` folder, an
+  ARRIRAW clip its folder of frames, proxies are left out); a format ingesto
+  does not know shows no clip figure rather than a wrong one.
 - The **counter** stays pinned at the bottom of the column.
 
 **Mounted volumes and ingest history** (centre)
@@ -181,6 +185,13 @@ Three columns: what you copy, what is happening, where it goes.
   survives a restart, and a drive brought back from another machine arrives
   with its history. The folder button of a line shows that card's folder in the
   Finder or the Explorer.
+- **Drives / Computer**, beside the title: Drives is the history above.
+  Computer is everything this computer ingested, kept in its own data folder:
+  it stays when a drive is erased or unplugged (the drive's name is then
+  struck through). **Export**, in that view, writes one report for a period
+  (HTML, CSV, JSON). In Settings, **Ingest History** switches it off, deletes
+  it, or purges what is older than a number of days when ingesto starts (off
+  by default).
 - **Click a line** to open its details: date and time, number of files, size,
   duration of each phase, copy speed, copy mode, every destination, operator,
   camera, picture profile and note.
@@ -456,6 +467,8 @@ ingesto/
 │   │   ├── run-control.js     — Pause and cancel, shared by the running ingest
 │   │   ├── util.js            — Small helpers
 │   │   ├── camera-detect.js   — Camera brand/model detection from card structure
+│   │   ├── clips.js           — How many clips a list of files holds
+│   │   ├── local-history.js   — The ingest history kept on this computer
 │   │   ├── sentinel.js        — Card tracking (.ingesto.json), off by default
 │   │   ├── nocache.js         — Uncached read-back verification (macOS/Windows/Linux)
 │   │   ├── lang.js            — Texts of the main process in the chosen language

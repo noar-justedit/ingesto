@@ -61,7 +61,7 @@ const ctx = vm.createContext({
 });
 vm.runInContext(extractFn(REND, 'reportErrEntry'), ctx);
 vm.runInContext(extractFn(REND, 'padCounter'), ctx);
-vm.runInContext(extractFn(REND, 'updateReports'), ctx);
+vm.runInContext(extractFn(REND, 'buildRunRecords') + '\n' + extractFn(REND, 'updateReports'), ctx);
 
 const result = (over) => Object.assign({
   sourceName: 'A001', sourcePath: '/card', destPath: '/D/001_A001', relFolder: '001_A001',
@@ -83,6 +83,22 @@ console.log('\nthe run writes what was switched on when it started');
   ok(written.length === 1, 'exactly one file is written');
   ok(written[0][0] === 'html', 'and it is the HTML report');
   ok(/A\.MOV/.test(written[0][2]), 'with the file list, because the run asked for a full report');
+}
+
+console.log('\nthe record of a card: its clips, as the engine counted them (2.15.0)');
+{
+  const run = RUN({ any: true, html: true, csv: false, json: false, full: true });
+  const one = ctx.buildRunRecords([result({ clips: 4, totalFiles: 3, totalBytes: 3000 })], 1, run);
+  ok(one.newRecs.length === 1 && one.newRecs[0].clips === 4, 'the clips of the ingest are in the record');
+  ok(ctx.buildRunRecords([result({ clips: null })], 1, run).newRecs[0].clips === null &&
+     ctx.buildRunRecords([result()], 1, run).newRecs[0].clips === null, 'a card with no count has none, not zero');
+  ok(ctx.buildRunRecords([result({ clips: 4, canceled: true, success: false })], 1, run).newRecs[0].clips === null,
+     'a canceled card has none either: the count was of the whole card');
+  ok(one.runDests.length === 1 && one.runDests[0].path === '/D', 'and the record comes with the destinations of the run');
+  // What the reports are given is what was built: one record, not two.
+  written = [];
+  await ctx.updateReports([result({ clips: 4 })], 1, run, one);
+  ok(written.length === 1 && /"clips":4/.test(written[0][2]), 'the reports are written from the records already built');
 }
 
 console.log('\nand not what the switches say now');

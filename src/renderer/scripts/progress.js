@@ -78,6 +78,7 @@ function tfInit(){
     bytes: src._bytes || 0,      // shown; may be refined once copying starts
     w: src._bytes || 0,          // weight in the ring, never changed after this
     files: 0, errors: 0,
+    clips: src._facts ? src._facts.clips : null,   // of the card, as shown when it was loaded
     phase: 'queued', frac: 0, file: '', speed: 0,
     dests: S.dests.map(d => ({ name: d.name, net: tfIsNetwork(d.path),
                                phase: 'queued', frac: 0, speed: 0 }))
@@ -409,7 +410,7 @@ function tfRender(){
   list.innerHTML = S.tf.cards.map((c,i) => {
     const chip = c.phase === 'done' ? doneLbl : TF_LBL[c.phase];
     const plur = (n,w) => `${n} ${w}${n>1?'s':''}`;
-    const sub  = [ c.files ? plur(c.files,'file') : '', c.bytes ? fmtSize(c.bytes) : '' ]
+    const sub  = [ c.clips != null ? plurClips(c.clips) : '', c.files ? plurFiles(c.files) : '', c.bytes ? fmtSize(c.bytes) : '' ]
                    .filter(Boolean).join(' · ');
     const meta = c.phase === 'queued' ? 'waiting'
                : c.phase === 'done'   ? 'complete'

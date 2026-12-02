@@ -53,6 +53,11 @@ const S = {
   counterWidth:3,           // digits in the folder counter: a minimum, not a maximum
   folderNames:'strict',     // 'strict' or 'flexible': see nameRule() in init.js
   ppAllBrands:false,        // Profile menu shows every brand. NEVER saved: filtered again at each launch
+  // The history kept on this computer (local-history.js in the main process).
+  historyLocal:true,        // every ingest is also recorded on this computer
+  historyPurge:false,       // entries older than historyPurgeDays are removed at launch
+  historyPurgeDays:30,
+  historyView:'drives',     // 'drives' or 'computer': which history the window shows. NEVER saved
   volumes:[], sources:[], dests:[],
   kioskMode:false, kioskPin:'',
   writeReport:true,

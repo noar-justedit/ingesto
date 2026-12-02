@@ -348,8 +348,14 @@ console.log('\nthe skin repairs, measured in the running app');
   const scv = extractFn(REND, 'setCenterView'), tfx = extractFn(REND, 'tfExit');
   ok(/document\.body\.classList\.toggle\('tf-on', onTf\)/.test(scv) && /document\.body\.classList\.remove\('tf-on'\)/.test(tfx),
      'and comes back the moment the ingest ends');
-  ok(/#tf-stats \.sbox-size\{flex:1\.6;\}/.test(fixes) && /class="sbox sbox-files"/.test(REND) && /class="sbox sbox-eta"/.test(REND),
-     'each figure of the queue gets the width of what it shows');
+  // 2.15.2: fixed shares cut "CHECKS REMAINING" and "123.4 GB (456.7 GB)"
+  // as soon as the column narrowed. Only the file name may be cut.
+  ok(/#tf-stats \.sbox\{flex:0 0 auto;\}\s*#tf-stats \.sbox-file\{flex:1 1 0;min-width:0;\}/.test(fixes) &&
+     !/#tf-stats \.sbox-(size|files|spd|eta)\{flex:/.test(REND) && /class="sbox sbox-files"/.test(REND) && /class="sbox sbox-eta"/.test(REND),
+     'each figure of the queue gets the width of what it shows; the file name takes what is left');
+  ok(/#center\{container-type:inline-size;container-name:center;\}/.test(fixes) &&
+     /@container center \(max-width:640px\)\{\s*#tf-stats\.on\{display:grid;grid-template-columns:minmax\(0,1fr\) max-content max-content;\}\s*\}/.test(fixes),
+     'on a narrow column the figures go on two rows of three rather than squeeze the file name');
   ok(/\.k-loaded\{background:var\(--ins\) !important;border:none !important;/.test(fixes),
      'the kiosk card sits in an inset like the fields, without the last border of the old skin');
 }
@@ -544,6 +550,8 @@ console.log('\nthe session log is read back from the drives, not kept in memory'
   });
   vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx);
   vm.runInContext(extractFn(REND, 'historyKey'), ctx);
+  // The Drives view: a destination is loaded and nothing else was chosen.
+  vm.runInContext(extractFn(REND, 'historyViewNow') + '\nfunction renderHistoryChoice(){}', ctx);
   vm.runInContext(src, ctx);
 
   await ctx.refreshSessionLog();
@@ -576,6 +584,7 @@ console.log('\nthe session log is read back from the drives, not kept in memory'
     });
     vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx2);
     vm.runInContext(extractFn(REND, 'historyKey'), ctx2);
+    vm.runInContext(extractFn(REND, 'historyViewNow') + '\nfunction renderHistoryChoice(){}', ctx2);
     vm.runInContext(src, ctx2);
 
     captured = null;
@@ -593,8 +602,9 @@ console.log('\nthe session log is read back from the drives, not kept in memory'
   const rend = extractFn(REND, 'renderSessionLog');
   ok(/addEventListener\('click'/.test(rend) && !/onclick="[^"]*revealPath/.test(REND),
      'the folder to reveal is bound in a closure, never written into an onclick');
-  ok(/updateReports\(R, reportBase, S\.run\)\.then\(\(\)=>refreshSessionLog\(\)\)/.test(REND),
-     'it is refreshed after the reports are written, not before');
+  ok(/Promise\.allSettled\(\[kept, reports\]\)\.then\(\(\)=>\{ refreshSessionLog\(\);/.test(REND) &&
+     /\? updateReports\(R, reportBase, S\.run, built\) : Promise\.resolve\(\);/.test(REND),
+     'it is refreshed after the reports and the computer\'s history are written, not before');
 }
 
 console.log('\nthe ingest history can be cleared, and nothing on a drive is erased');
@@ -628,7 +638,8 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
     Map, Set, Array, String, Number, Promise, Date, console,
   });
   vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx3);
-  for (const f of ['tr', 'historyKey', 'refreshSessionLog', 'clearIngestHistory', 'restoreIngestHistory'])
+  vm.runInContext('function renderHistoryChoice(){}', ctx3);
+  for (const f of ['tr', 'historyKey', 'historyViewNow', 'refreshSessionLog', 'clearIngestHistory', 'restoreIngestHistory'])
     vm.runInContext(extractFn(REND, f), ctx3);
   const settle = () => new Promise(r => setTimeout(r, 20));
 
@@ -666,7 +677,7 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
 console.log('\nthe history says VERIFIED only when the copy was read back (2.9.1)');
 {
   // renderSessionLog() run on three records, its HTML read back.
-  const c = vm.createContext({ S: { historyHidden: [] }, _sessOpen: new Set(), historyKey: r => r.n,
+  const c = vm.createContext({ S: { historyHidden: [] }, _sessOpen: new Set(), historyKey: r => r.n, historyViewNow: () => 'drives',
     esc: x => String(x == null ? '' : x).replace(/[&<>"]/g, ''), fmtSize: () => '1 GB', sessDetails: () => '',
     SESS_ICON: { 'r-ok': '', 'r-err': '', 'r-suspect': '' }, Number, String, Array, Set, Math,
     document: { getElementById: (id) => (c.__els[id] = c.__els[id] || { innerHTML: '', textContent: '', disabled: false, querySelector: () => null, querySelectorAll: () => [] }) },
@@ -797,6 +808,34 @@ console.log('\nwhat a card or a destination brings, shown only once it is there 
   ctx.S.sources = []; ctx.renderZoneList('src');
   ok(cls.has('no-src'), 'the last card out: they go again');
   ok(/#center-controls\{margin-top:auto;\}/.test(CSS), 'the copy modes stay at the bottom, the history never moves them');
+  // The two wrappers hide what they hold; shown, they are not boxes, or the
+  // title inside loses the spacing of the column and slides under its card
+  // (2.13.0 to 2.15.0: Counter was half covered).
+  ok(/#counter-sec, #dst-setup\{display:contents;\}\s*body\.no-src #counter-sec, body\.no-dst #dst-setup\{display:none;\}/.test(CSS),
+     'shown, the wrappers leave their children to the column; hidden, they hide them');
+  // One rule for the title of every card: same row, same distance to the card.
+  ok(/\.panel-hd, \.panel-scroll > \.sec-title, #counter-sec > \.sec-title, #dst-setup > \.sec-title, #vols-hd\{\s*display:flex; align-items:center; box-sizing:border-box;\s*min-height:28px; flex-shrink:0; padding:0 4px; margin:0 0 -6px;\s*\}/.test(CSS),
+     'the titles above the cards share one rule: row height, 4 px from the edge, 6 px to the card');
+  // 28 px is a minimum (2.15.2). A fixed height let the ring of the ingest
+  // queue fall on its figures, and the refresh button, gone onto a second
+  // line in French, on the volumes.
+  { const rule = CSS.slice(CSS.indexOf('.panel-hd, .panel-scroll > .sec-title'));
+    ok(!/^[^}]*[^-]height:/.test(rule), 'a title row is never given a fixed height: it grows with what it holds'); }
+  ok(/#refresh-btn\{padding:5px 6px;/.test(CSS) && /#refresh-btn \.rfr-ico svg\{width:17px;height:17px;\}/.test(CSS),
+     'the refresh button is 28 px high, the height of the row, so the rows stay aligned');
+  ok(/<div class="vh-tools">\s*<button class="pillbtn" id="fb-system">[\s\S]*?id="refresh-btn"[\s\S]*?<\/button>\s*<\/div>/.test(REND) &&
+     /#vols-hd \.vh-tools\{display:flex;align-items:center;gap:9px;margin-left:auto;\}/.test(CSS),
+     'the volume tools wrap as one group, at the right, never one icon alone');
+  ok(/<div class="vh-title">\s*<h2 id="center-title">Mounted Volumes<\/h2>\s*<div class="vcnt" id="vcnt">-<\/div>\s*<div class="vcnt vcnt-hidden" id="vcnt-hidden"[^>]*><\/div>\s*<\/div>/.test(REND) &&
+     /#vols-hd \.vh-title\{display:flex;align-items:center;gap:9px;min-height:28px;\}/.test(CSS),
+     'and the title keeps the height of a title row, so it stays level with the other columns when they wrap');
+  ok(!/<div class="sec-title[^"]*" style="[^"]*padding/.test(REND), 'and none of them carries a spacing of its own in the markup');
+  // Insert and "/" on the title row of Folder Structure, as the icons of
+  // Templates: the card holds the template alone (2.15.1).
+  ok(/<div class="sec-title sec-strong sec-green fs-title">Folder Structure\s*<span style="flex:1"><\/span>\s*<div class="tpl-hd lockable">[\s\S]*?id="ins-btn"[\s\S]*?data-js="add-tok-sep"[\s\S]*?<\/div>\s*<\/div>\s*<div class="tpl-section lockable">\s*<div class="tpl-box" id="tpl-box"/.test(REND),
+     'Insert and / sit on the title row; the card starts with the template');
+  ok(/\.fs-title \.tpl-hd\{position:static;margin:0;gap:6px;text-transform:none;letter-spacing:normal;\}/.test(CSS),
+     'they keep their own lettering, not the title\'s capitals');
   ok(!/titlebar-logo/.test(REND), 'the title bar shows the name, without the icon');
 }
 

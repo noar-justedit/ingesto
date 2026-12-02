@@ -251,16 +251,24 @@ const BMD_MODEL_MAP = {
 
 // ----- Sony — MEDIAPRO.XML (most reliable: one file, <System systemKind>) --------
 // Present for XAVC-S (M4ROOT, .MP4) and XAVC/XDCAM (XDROOT, .MXF), at the card root
-// or under PRIVATE/. Covers the whole Sony range (ILME cinema, ILCE Alpha, PXW…).
-function detectSonyMediaPro(root) {
-  const locations = [
+// or under PRIVATE/, and for X-OCN (AXS cards) in a folder named after the card,
+// <card>_CINE, where the file is written MEDIAPRO.xml. Covers the whole Sony
+// range (ILME cinema, ILCE Alpha, PXW…).
+function sonyMediaProFiles(root) {
+  const out = [
     'M4ROOT/MEDIAPRO.XML',
     'PRIVATE/M4ROOT/MEDIAPRO.XML',
     'XDROOT/MEDIAPRO.XML',
     'PRIVATE/XDROOT/MEDIAPRO.XML',
-  ];
-  for (const rel of locations) {
-    const p = path.join(root, rel);
+  ].map(rel => path.join(root, rel));
+  // The name is matched whatever its case: a card is read on file systems
+  // that tell MEDIAPRO.xml from MEDIAPRO.XML and on others that do not.
+  for (const dir of listFiles(root, n => /_CINE$/i.test(n)))
+    for (const f of listFiles(path.join(root, dir), n => /^MEDIAPRO\.XML$/i.test(n))) out.push(path.join(root, dir, f));
+  return out;
+}
+function detectSonyMediaPro(root) {
+  for (const p of sonyMediaProFiles(root)) {
     if (!fs.existsSync(p)) continue;
     const txt = readText(p, 64 * 1024);
     const m = txt.match(/systemKind\s*=\s*["']([^"']+)["']/i);

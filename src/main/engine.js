@@ -5,6 +5,7 @@
 const { ctl, pauseGate, resetPausedMs } = require('./run-control');
 const { FAILED_SUFFIX, OS_LITTER_DIRS, PART_SUFFIX, copyFanOut, fsyncFile, holdsForeignContent, probeCacheEviction, sweepPartFiles } = require('./copy-io');
 const { fmtBytes, freeName } = require('./util');
+const { countClips } = require('./clips');
 const { hashPro, newProHasher } = require('./hashing');
 const { isHdeSource } = require('../shared/sources');
 const { isVirtualSource } = require('./mounts');
@@ -63,7 +64,7 @@ function makeResult(fields) {
     coldVerify: null, doubleReadCached: false, doubleReadSpeed: 0, cacheProbe: null,
     copySpeed: 0, recheckList: null, proAlgoUsed: null,
     sourceName: '', sourcePath: '', destPath: '', relFolder: '',
-    totalFiles: 0, copiedFiles: 0, totalBytes: 0, copiedBytes: 0, skippedFiles: 0,
+    totalFiles: 0, copiedFiles: 0, totalBytes: 0, copiedBytes: 0, skippedFiles: 0, clips: null,
     errors: 0, errorList: [], notes: [], emptyReason: null, seenFiles: 0,
     sidecarFailed: [], quarantinedPaths: [],
     failedFiles: [], failedMap: {}, unstableFiles: [], _cksumEntries: [],
@@ -405,6 +406,7 @@ async function scanCard(run) {
     }
   })(source.path);
   run.totalFiles = allFiles.length;
+  run.clips = countClips(allFiles.map(f => f.rel));   // of the files this run takes
 
   // A retry is a CHECKLIST, not a filter: every file it was asked for must be
   // accounted for. Otherwise a requested file that is missing from the card
@@ -1152,7 +1154,9 @@ async function verifyDestinations(run) {
     const totalSteps = R.reduce((a,r)=>a+r.copied.length,0) + (proDouble ? srcByRel.size : 0);
     pass.verifiedBytes = 0; pass.verifiedFiles = 0; let lastB=0; let lastT=Date.now();
     pass.passBytes = 0; pass.passTotal = destPassTotal;
-    const emit=(cur,pass,di,dn,extra)=>{
+    // `which` is the pass this event speaks for ('dest' or 'source'); `pass`
+    // is the object holding the counters of the whole verification.
+    const emit=(cur,which,di,dn,extra)=>{
       const now=Date.now();
       if (now-lastT>=120){ speedPush(pass.verifiedBytes-lastB,now-lastT); lastB=pass.verifiedBytes; lastT=now; }
       const sp=avgSpd();
@@ -1163,7 +1167,7 @@ async function verifyDestinations(run) {
         progress:verifyTotalBytes>0?pass.verifiedBytes/verifyTotalBytes:1,
         passProgress: pass.passTotal>0 ? pass.passBytes/pass.passTotal : 1,
         speed:sp, eta:sp>0?(verifyTotalBytes-pass.verifiedBytes)/sp:0,
-        errors:R.reduce((a,r)=>a+r.errors,0), pass, ...(extra||{}) });
+        errors:R.reduce((a,r)=>a+r.errors,0), pass:which, ...(extra||{}) });
     };
 
     // Per-destination progress and throughput. Each destination reports its
@@ -1245,6 +1249,7 @@ function buildResults(run) {
     // does not exist on the drive.
     relFolder: r.relFolder || '',
     totalFiles: run.totalFiles, copiedFiles: r.copiedFiles, totalBytes: run.totalBytes, copiedBytes: run.copiedBytes,
+    clips: run.clips == null ? null : run.clips,   // null: no video format this version counts
     // Files passed over because a verified copy already sits on this
     // destination ("copy new files only"). Recorded so that "2 of 2 copied"
     // can never pass for a whole card without saying what was left out.

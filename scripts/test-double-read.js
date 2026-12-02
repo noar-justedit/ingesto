@@ -56,6 +56,45 @@ const refused = (r) => r && r.success === false && r.copiedFiles === 0 &&
     }
   }
 
+  console.log('\nwhat the window is told while verifying and re-reading the card');
+  {
+    // The figures the window prints during the two verification passes: every
+    // one a real number, moving forward, and each pass starting from zero.
+    const card = fresh('pcard'), d1 = fresh('pd1'), d2 = fresh('pd2');
+    const files = {};
+    for (let i = 1; i <= 30; i++) files[`CLIP/C${String(i).padStart(4, '0')}.MXF`] = Buffer.alloc(40000 + i * 997, i);
+    mk(card, files);
+    // The engine is called the way main.js calls it, with the callback that
+    // feeds the window.
+    const { performCopyMulti } = require(path.join(__dirname, '..', 'src', 'main', 'engine.js'));
+    const all = [];
+    const R = await performCopyMulti({ name: 'P001', path: card, counter: '001', cameraman: 'noar', camera: 'FX6' },
+      [{ name: 'D1', path: d1 }, { name: 'D2', path: d2 }],
+      opts({ mode: 'pro', proAlgo: 'xxh64', proDoubleRead: true, writeSentinel: false }), e => all.push(e));
+    ok(R.every(r => r.success === true), 'the ingest succeeds');
+    const ev = all.filter(e => e.phase === 'verify');
+    const dest = ev.filter(e => e.pass === 'dest'), src = ev.filter(e => e.pass === 'source');
+    ok(dest.length > 0 && src.length > 0, `both passes report (${dest.length} for the destinations, ${src.length} for the card)`);
+    const NUM = ['copiedFiles', 'totalFiles', 'remainingFiles', 'copiedBytes', 'totalBytes', 'progress', 'passProgress', 'speed', 'eta'];
+    const bad = ev.flatMap(e => NUM.filter(k => typeof e[k] !== 'number' || !Number.isFinite(e[k])).map(k => k + '=' + e[k]));
+    ok(bad.length === 0, 'every figure is a real number' + (bad.length ? ' : ' + [...new Set(bad)].slice(0, 6).join(', ') : ''));
+    ok(ev.every(e => e.pass === 'dest' || e.pass === 'source'), 'each one says which pass it is');
+    const cp = all.filter(e => e.phase === 'copy');
+    const badCp = cp.flatMap(e => ['copiedFiles', 'totalFiles', 'remainingFiles', 'copiedBytes', 'totalBytes', 'progress', 'speed', 'eta']
+      .filter(k => typeof e[k] !== 'number' || !Number.isFinite(e[k])).map(k => k + '=' + e[k]));
+    ok(cp.length > 0 && badCp.length === 0, 'the copy figures too' + (badCp.length ? ' : ' + [...new Set(badCp)].slice(0, 6).join(', ') : ''));
+    const total = 30 * 2 + 30;
+    ok(ev.every(e => e.totalFiles === total), `the checks: one per file per destination, plus the card (${total})`);
+    ok(ev.every((e, i) => i === 0 || (e.copiedFiles >= ev[i - 1].copiedFiles && e.copiedBytes >= ev[i - 1].copiedBytes)),
+       'the counts only go forward');
+    const last = ev[ev.length - 1];
+    ok(last.remainingFiles === 0 && last.copiedBytes === last.totalBytes && last.progress === 1, 'and end at nothing left');
+    ok(ev.every(e => e.remainingFiles === e.totalFiles - e.copiedFiles && e.progress >= 0 && e.progress <= 1), 'remaining = total - done, progress between 0 and 1');
+    ok(src[0].passProgress < 0.2 && src[src.length - 1].passProgress === 1,
+       `the card re-read starts near zero, not finished (${src[0].passProgress.toFixed(2)}), and ends at 1`);
+    ok(dest[dest.length - 1].copiedFiles <= 60 && src[0].copiedFiles >= 60, 'the card pass comes after the destinations');
+  }
+
   console.log('\ntwo destinations, two files: no file credited twice');
   {
     const card = fresh('card2'), d1 = fresh('e1'), d2 = fresh('e2');

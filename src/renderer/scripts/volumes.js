@@ -437,6 +437,15 @@ async function onSourceAdded(entry) {
   // An HDE volume is a view produced by CODEX Platform (ex Device Manager): it is not
   // browsed for a camera, and the card log is never read or written there.
   if (isHdeSource(entry.path)) return;
+  // 0. What the card holds (size, clips, files), shown under its name. Not
+  //    awaited: a big card takes a moment to list, and the camera must not
+  //    wait for it. Only that line is redrawn, never the fields being typed in.
+  window.ingesto.cardFacts(entry.path).then(f => {
+    if (!f || !S.sources.includes(entry)) return;
+    entry._facts = f;
+    entry._bytes = f.bytes;            // the card's weight in the queue ring
+    renderCardFacts(S.sources.indexOf(entry));
+  }).catch(() => {});
   // 1. Camera auto-detection (fast — local fs scan, no I/O on file contents
   //    for most cameras except a small header read).
   try {

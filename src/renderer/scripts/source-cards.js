@@ -1,6 +1,22 @@
 // ═══════════════════════════════════════════════════════
 // Per-source info cards
 // ═══════════════════════════════════════════════════════
+// "42 clips", "1 clip": one wording for the card, the queue and the summary.
+function plurClips(n){ return `${n} clip${n===1?'':'s'}`; }
+function plurFiles(n){ return `${n} file${n===1?'':'s'}`; }
+// What the card holds, under its name: the size first, then the clips, then
+// the files. No clip figure when the format is not one ingesto counts.
+function cardFactsHtml(src){
+  const f = src && src._facts; if(!f) return '';
+  return `<b>${esc(fmtSize(f.bytes))}</b>`+
+         (f.clips != null ? `<span>${esc(plurClips(f.clips))}</span>` : '')+
+         `<span>${esc(plurFiles(f.files))}</span>`;
+}
+function renderCardFacts(i){
+  const el = document.getElementById('sicfacts-'+i);
+  if(el) el.innerHTML = cardFactsHtml(S.sources[i]);
+}
+
 function renderSourceInfoCards(){
   const list  = document.getElementById('src-info-list');
   if(!list) return;
@@ -30,6 +46,7 @@ function renderSourceInfoCards(){
       </div>
       <div class="sic-sub">
         <div class="sic-preview" id="sicprev-${i}">${esc(previewForSource(src,i))}</div>
+        <div class="sic-facts" id="sicfacts-${i}">${cardFactsHtml(src)}</div>
       </div>
       <div class="src-info-body">
         <div class="sif-grid row3">

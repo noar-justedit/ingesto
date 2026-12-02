@@ -72,6 +72,7 @@ function initMaster(masterId, anyFormat, setFlag, getFlag){
 function openSettings(){
   updateSettingsDetails();
   renderFolderNames();
+  renderHistorySettings();
   if (S.fileFilter && S.fileFilterFormats) renderFilterList();
   document.getElementById('settings-ov').classList.add('open');
 }
@@ -205,4 +206,49 @@ function setFolderNames(v){
   if(S.dests.length) scanCounter(false);
   persistPrefs();
   renderFolderNames();
+}
+
+// ══════════════════════════ INGEST HISTORY ══════════════════════════
+// The history kept on this computer: recorded or not, how much is kept, and
+// the purge of what is older than a number of days.
+const HISTORY_DAYS_MIN = 1, HISTORY_DAYS_MAX = 3650, HISTORY_DAYS_DEFAULT = 30;
+// Switching it off stops recording. What is already kept stays, until
+// Delete history or the purge.
+function onHistoryToggle(el){
+  S.historyLocal = el.checked;
+  persistPrefs();
+  refreshSessionLog();
+}
+// The purge runs when ingesto starts (init.js), never at the click: switching
+// it on by mistake deletes nothing until the next launch.
+function onHistoryPurgeToggle(el){
+  S.historyPurge = el.checked;
+  persistPrefs();
+}
+// The number of days, as typed: digits only. An empty or impossible value
+// gives the default when the field is left.
+function onHistoryDaysInput(el){
+  el.value = el.value.replace(/[^0-9]/g, '');
+  const n = parseInt(el.value, 10);
+  if(Number.isInteger(n) && n >= HISTORY_DAYS_MIN && n <= HISTORY_DAYS_MAX){ S.historyPurgeDays = n; persistPrefs(); }
+}
+function onHistoryDaysDone(el){
+  const n = parseInt(el.value, 10);
+  if(!(Number.isInteger(n) && n >= HISTORY_DAYS_MIN && n <= HISTORY_DAYS_MAX)){ S.historyPurgeDays = HISTORY_DAYS_DEFAULT; persistPrefs(); }
+  el.value = String(S.historyPurgeDays);
+}
+// What is kept, and since when: the line that says nothing goes by itself
+// unless the purge is on.
+async function renderHistorySettings(){
+  const check = (id, on) => { const el = document.getElementById(id); if(el) el.checked = on; };
+  check('hist-toggle', S.historyLocal); check('hist-purge', S.historyPurge);
+  const days = document.getElementById('hist-days');
+  if(days && document.activeElement !== days) days.value = String(S.historyPurgeDays);
+  const line = document.getElementById('hist-kept'); if(!line) return;
+  let entries = [];
+  try{ entries = await window.ingesto.historyLocalRead(); }catch(_){ entries = []; }
+  const n = Array.isArray(entries) ? entries.length : 0;
+  line.textContent = n === 0 ? 'No ingest kept yet'
+    : `${n} ingest${n>1?'s':''} kept, since ${fmtDay(Math.min(...entries.map(e => e.ts)))}`;
+  const del = document.getElementById('hist-delete'); if(del) del.disabled = n === 0;
 }

@@ -35,7 +35,7 @@ const ok = (c, l) => { if (c) { pass++; console.log('  ok   ' + l); } else { fai
 
 const NAMES = ['tr', 'trf', 'buildReportHtml', 'gzipB64', 'reportFilePairs', 'fmtReportDur', 'fmtSize',
                'mdEscape', 'mdInline', 'mdToHtml', 'fmtReportDate',
-               'reportErrEntry', 'reportErrs', 'reportPhaseLabel', 'reportErrsText', 'buildReportCsv'];
+               'reportErrEntry', 'reportErrs', 'reportPhaseLabel', 'reportErrsText', 'buildReportCsv', 'buildReportJson'];
 // The cap on the error list is a constant of the page, read from it.
 const ERR_MAX_LINE = (REND.match(/^const REPORT_ERR_MAX = \d+;$/m) || [''])[0];
 const ctx = vm.createContext({ console, String, Number, Array, Object, Math, JSON, Date, isFinite,
@@ -51,12 +51,12 @@ const decode = (html) => {
   return m ? JSON.parse(zlib.gunzipSync(Buffer.from(m[1].trim(), 'base64')).toString('utf8')) : null;
 };
 
-// A record with every field updateReports() writes, each with a value that
+// A record with every field buildRunRecords() writes, each with a value that
 // cannot be confused with a default.
 const REC = {
   n: '007', date: '23.10 14:05', card: 'A001', folder: 'DAY01/007_A001_NOAR',
   operator: 'NOAR', cam: 'FX6', pp: 'SLOG3', note: '**take 4** is the one',
-  mode: 'Secure', modeClass: 'm-secure', files: 12, bytes: 123456789,
+  mode: 'Secure', modeClass: 'm-secure', files: 12, bytes: 123456789, clips: 4,
   result: 'OK · 3 already on drive, not copied', rclass: 'r-ok', skipped: 3,
   copyMs: 1500, v1Ms: 900, v2Ms: 0,
   fileList: [{ path: 'CLIP/A001.MXF', size: 100, mtime: 1 }],
@@ -65,9 +65,9 @@ const REC = {
   errsMore: 4,
 };
 
-// The fields the record really has, read from updateReports() itself, so a
+// The fields the record really has, read from buildRunRecords() itself, so a
 // field added there later is checked here without touching this test.
-const ur = extractFn('updateReports');
+const ur = extractFn('buildRunRecords');
 const body = ur.slice(ur.indexOf('return { n:padCounter'));
 let block = body.slice(0, body.indexOf('};') + 1)
   .replace(/\/\/[^\n]*/g, '').replace(/'[^'\n]*'|`[^`]*`/g, "''");
@@ -86,7 +86,7 @@ const WRITTEN = [...new Set([
 (async () => {
   console.log('\nthe record fields');
   ok(WRITTEN.length >= 15 && WRITTEN.includes('folder') && WRITTEN.includes('skipped'),
-     `the fields of a record are read from updateReports() (${WRITTEN.length}: ${WRITTEN.join(' ')})`);
+     `the fields of a record are read from buildRunRecords() (${WRITTEN.length}: ${WRITTEN.join(' ')})`);
   const missingFromTest = WRITTEN.filter(k => !(k in REC));
   ok(missingFromTest.length === 0, 'this test gives every one of them a value' +
      (missingFromTest.length ? ': missing ' + missingFromTest.join(', ') : ''));
@@ -110,6 +110,7 @@ const WRITTEN = [...new Set([
   const r1 = (back2 && back2.records && back2.records[0]) || {};
   ok(r1.folder === REC.folder, 'folder of the first card is still there after the second ingest');
   ok(r1.skipped === REC.skipped, 'skipped of the first card is still there after the second ingest');
+  ok(r1.clips === 4, 'and its clips');
 
   console.log('\nan old report without the fields stays readable');
   const old = Object.assign({}, REC); delete old.folder; delete old.skipped;
@@ -130,9 +131,9 @@ const WRITTEN = [...new Set([
   {
     ok(ERR_MAX_LINE !== '' && ctx.REPORT_ERR_MAX > 0, `the cap on the error list is read from the page (${ctx.REPORT_ERR_MAX})`);
     ok(/allErrs\.push\(reportErrEntry\(e/.test(ur) && /errorList/.test(ur),
-       'updateReports() builds the list from the errorList of every destination');
+       'buildRunRecords() builds the list from the errorList of every destination');
     ok(/allErrs\.slice\(0, REPORT_ERR_MAX\)/.test(ur) && /errsMore=allErrs\.length-errs\.length/.test(ur),
-       'updateReports() caps the list and counts what it left out');
+       'buildRunRecords() caps the list and counts what it left out');
     const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
     ok(visible.includes('CLIP/A007.MXF') && visible.includes('EIO: i/o error, read'),
        'the HTML carries the file and the message');
@@ -162,7 +163,20 @@ const WRITTEN = [...new Set([
        'a card without errors carries no list, and no empty row');
     const csv = ctx.buildReportCsv([REC]).split('\n');
     const head = csv[0].split(','), row = csv[1];
-    ok(head[head.length - 1] === 'Errors', 'the CSV gets an Errors column, at the end so the column numbers do not move');
+    ok(head[head.length - 2] === 'Errors' && head[head.length - 1] === 'Clips',
+       'the CSV gets its newer columns (Errors, then Clips) at the end, so the column numbers do not move');
+    ok(row.endsWith(',"4"') || row.endsWith(',4'), 'the clips of the card are in the last one: ' + row.slice(-8));
+    // Clips in the HTML report: under the files of each card, and a tile only
+    // when every card has a count.
+    const h1 = await ctx.buildReportHtml('c', 'u', '/D', [REC]);
+    ok(/<div class="c-path">4 clips<\/div>/.test(h1) && /<div class="tile"><b>4<\/b><span>CLIPS<\/span><\/div>/.test(h1),
+       'the HTML report shows the clips of the card, and their total');
+    const older = Object.assign({}, REC, { n: '006' }); delete older.clips;
+    const h2 = await ctx.buildReportHtml('c', 'u', '/D', [older, REC]);
+    ok(/<div class="c-path">4 clips<\/div>/.test(h2) && !/<span>CLIPS<\/span>/.test(h2),
+       'a report holding a card from before 2.15.0: its row has no clips, and there is no total');
+    const j = JSON.parse(ctx.buildReportJson('c', 'u', '/D', [REC]));
+    ok(j.records[0].clips === 4, 'the JSON report carries the field');
     ok(row.includes('CLIP/A007.MXF (Copy): EIO: i/o error, read') && row.includes('RAID B / (card read) (Warning)'),
        'the CSV line carries the list');
   }

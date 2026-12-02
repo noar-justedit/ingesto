@@ -28,7 +28,10 @@ function fmtReportDate(iso){
     return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }catch(_){ return iso||'-'; }
 }
-async function updateReports(R, base, run){
+// The records of a run, one per card: what the reports on the destinations
+// and the history kept on this computer both hold. Built once per run, so the
+// two say the same thing down to the minute.
+function buildRunRecords(R, base, run){
   // Which files this run writes was decided when START was pressed, not here.
   const RP = (run && run.report) || { html:true, csv:false, json:false, full:true };
   // The destinations and the card metadata of THE RUN, not whatever is on
@@ -85,6 +88,9 @@ async function updateReports(R, base, run){
       operator:src.operator||'', cam:src.camera||'', pp:src.pp||'', note:src.note||'',
       mode:reportModeLabel(r0), modeClass:reportModeClass(r0),
       files:canceled?copiedFiles:(r0.totalFiles||0), bytes:canceled?copiedBytes:(r0.totalBytes||0), result, rclass,
+      // Clips of the files this ingest took; null when the format is not one
+      // ingesto counts, or on a canceled card (its count is of the whole card).
+      clips:(!canceled && Number.isFinite(r0.clips)) ? r0.clips : null,
       skipped:r0.skippedFiles||0,
       // Phase timings, in ms. v2 is 0 outside PRO double source read.
       copyMs:r0.copyMs, v1Ms:r0.verify1Ms, v2Ms:r0.verify2Ms,
@@ -93,6 +99,12 @@ async function updateReports(R, base, run){
       fileList:RP.full?(r0.fileList||[]).map(f=>({path:f.path,size:f.size,mtime:f.mtime})):[],
       errs, errsMore };
   });
+  return { RP, runDests, newRecs, isoNow };
+}
+// Writes the reports of a run on its destinations. `built` is what
+// buildRunRecords() gave for this run, when the caller already has it.
+async function updateReports(R, base, run, built){
+  const { RP, runDests, newRecs, isoNow } = built || buildRunRecords(R, base, run);
   for(const d of runDests){
     let created=isoNow, records=[], unreadable=false;
     try{
@@ -193,14 +205,14 @@ function buildReportCsv(records){
   // else is data. A spreadsheet that reads the CSV by column NUMBER is
   // unaffected; one that reads it by title must use the English export.
   const head=['#','Date','Card','Folder','Operator','Cam','Profile','Mode','Files','Bytes','Size','Result',
-              'Copy','Verify','Card re-read','Copy ms','Verify ms','Card re-read ms','Note','Files list','Errors'].map(tr);
+              'Copy','Verify','Card re-read','Copy ms','Verify ms','Card re-read ms','Note','Files list','Errors','Clips'].map(tr);
   const num=v=>(typeof v==='number'&&isFinite(v))?v:'';
   const rows=records.map(r=>{
     const fl=reportFilePairs(r).map(([p,sz])=>`${p} (${fmtSize(sz)})`).join(' | ');
     return [r.n,r.date,r.card,r.folder||'',r.operator,r.cam,r.pp||'',tr(r.mode),r.files,r.bytes,fmtSize(r.bytes),tr(r.result),
             fmtReportDur(r.copyMs),fmtReportDur(r.v1Ms),fmtReportDur(r.v2Ms),
             num(r.copyMs),num(r.v1Ms),num(r.v2Ms),
-            r.note,fl,reportErrsText(r)].map(q).join(',');
+            r.note,fl,reportErrsText(r),num(r.clips)].map(q).join(',');
   });
   return head.join(',')+'\n'+rows.join('\n')+'\n';
 }
@@ -238,6 +250,11 @@ async function buildReportHtml(created, updated, destPath, records){
   // including the ones re-read from the report already on this destination, so
   // the figures describe the drive and not just the run that just ended.
   const totalFiles=records.reduce((a,r)=>a+(Number.isFinite(+r.files)?(+r.files|0):0),0);
+  // Clips: a tile only when every card of the report has a count. Cards
+  // ingested before 2.15.0 have none, and a total over the others would read
+  // as the total of the drive.
+  const clipsOf = r => Number.isFinite(r.clips) ? (r.clips|0) : null;
+  const totalClips = (records.length && records.every(r=>clipsOf(r)!=null)) ? records.reduce((a,r)=>a+clipsOf(r),0) : null;
   const badCount=records.filter(r=>r.rclass==='r-err').length;
   const suspectCount=records.filter(r=>r.rclass==='r-suspect').length;
   // A report legitimately MIXES full and light cards, so the chevron column
@@ -273,7 +290,7 @@ async function buildReportHtml(created, updated, destPath, records){
       `<td class="c-txt">${escH(r.operator)}</td>`+
       `<td>${escH(r.cam)}${r.pp?`<div class="c-path">${escH(r.pp)}</div>`:''}</td>`+
       `<td class="${modeCls}">${escH(tr(r.mode))}</td>`+
-      `<td class="c-r">${nFiles}</td><td class="c-r">${fmtSize(r.bytes)}</td>`+
+      `<td class="c-r">${nFiles}${clipsOf(r)!=null?`<div class="c-path">${escH(trf(clipsOf(r)===1?'{n} clip':'{n} clips', {n:clipsOf(r)}))}</div>`:''}</td><td class="c-r">${fmtSize(r.bytes)}</td>`+
       // A card with an error list: the result badge opens it.
       (errs.length
         ? `<td><span class="${rCls} r-click" onclick="tge(${ri})" title="${escH(tr('Show what went wrong'))}">${escH(tr(r.result))} <span id="eb-${ri}">\u25b8</span></span></td>`
@@ -318,6 +335,7 @@ async function buildReportHtml(created, updated, destPath, records){
       mode:r.mode, modeClass:r.modeClass, files:r.files, bytes:r.bytes,
       result:r.result, rclass:r.rclass, note:r.note, skipped:r.skipped||0,
       copyMs:r.copyMs, v1Ms:r.v1Ms, v2Ms:r.v2Ms };
+    if (Number.isFinite(r.clips)) o.clips = r.clips|0;
     const errs = reportErrs(r);
     if (errs.length) { o.errs = errs; if (+r.errsMore > 0) o.errsMore = +r.errsMore|0; }
     const pairs = reportFilePairs(r);
@@ -354,8 +372,9 @@ async function buildReportHtml(created, updated, destPath, records){
 <div class="path">${escH(destPath)}</div>
 <div class="meta">${escH(trf('Created {date}', {date:fmtReportDate(created)}))} &middot; ${escH(trf('last update {date}', {date:fmtReportDate(updated)}))}</div>
 </div><button class="pdf" onclick="_pdf()">&#11015; ${escH(tr('Export PDF'))}</button></div>
-<div class="tiles">
+<div class="tiles"${totalClips!=null?' style="grid-template-columns:repeat(5,1fr)"':''}>
 <div class="tile"><b>${records.length}</b><span>${escH(tr(records.length>1?'CARDS':'CARD'))}</span></div>
+${totalClips!=null?`<div class="tile"><b>${totalClips}</b><span>${escH(tr(totalClips===1?'CLIP':'CLIPS'))}</span></div>`:''}
 <div class="tile"><b>${totalFiles}</b><span>${escH(tr('FILES'))}</span></div>
 <div class="tile"><b>${fmtSize(totalBytes)}</b><span>${escH(tr('TOTAL SIZE'))}</span></div>
 <div class="tile"><b style="color:${badCount?'#f2555a':(suspectCount?'#f2a03d':'#35c98b')};">${badCount?badCount:(suspectCount?suspectCount:records.length)}</b><span>${escH(tr(badCount?'WITH ERRORS':(suspectCount?'SUSPECT':'CLEAN')))}</span></div>

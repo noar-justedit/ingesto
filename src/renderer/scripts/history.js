@@ -1,11 +1,16 @@
 // ═══════════════════════════════════════════════════════
-// Ingest history (read back from the reports on the destinations)
+// Ingest history: on the drives, and on this computer
 // ═══════════════════════════════════════════════════════
 // The centre column holds more than the volumes, or it would sit empty as
-// soon as they are listed. It carries what was ingested on the
-// destinations currently loaded, READ BACK from the reports written on those
-// drives: it survives a restart of the app, and a drive that arrives from
-// another machine brings its history with it. Nothing here is kept in memory.
+// soon as they are listed. It carries the history, in one of two views:
+//   Drives    what was ingested on the destinations currently loaded, READ
+//             BACK from the reports written on those drives: it survives a
+//             restart, and a drive that arrives from another machine brings
+//             its history with it.
+//   Computer  what THIS computer ingested, kept in its own data folder
+//             (local-history.js): it stays when a drive is erased or
+//             unplugged. Recorded only while S.historyLocal is on.
+// Nothing here is kept in memory.
 let _sessBusy = false, _sessAgain = false;
 let _sessRows = [];   // what is on screen right now, so Clear hides exactly that
 // One line of the history, identified by what the report records about it.
@@ -18,6 +23,7 @@ function historyKey(r){ return [r && r.n, r && r.card, r && r.date].map(x => Str
 // them. The hidden keys are kept in the preferences so a cleared history stays
 // cleared after a restart, and the empty state offers to show it again.
 async function clearIngestHistory(){
+  if(historyViewNow() === 'computer') return deleteLocalHistory();
   if(!_sessRows.length) return;
   if(!await askConfirm({ title: tr('Clear the ingest history?'),
                          paragraphs: [tr('The lines are only hidden in ingesto. The reports on the drives are kept, untouched.')],
@@ -37,11 +43,50 @@ function restoreIngestHistory(){
   persistPrefs();
   refreshSessionLog();
 }
+// The history kept on this computer, deleted for good, after a confirmation
+// that says so. The reports on the drives are not involved.
+async function deleteLocalHistory(){
+  if(!await askConfirm({ title: tr('Delete the history kept on this computer?'),
+                         paragraphs: [tr('Every ingest recorded on this computer is removed from it. The reports on the drives are kept, untouched.')],
+                         action: tr('Delete history') })) return;
+  try{ await window.ingesto.historyLocalClear(); }catch(_){}
+  refreshSessionLog();
+  renderHistorySettings();
+}
+// Records a run in the history kept on this computer: its cards, when it
+// ended and where they were written. A failure is said, not hidden: the person
+// counts on this history when the drives are gone.
+async function keepLocalHistory(built){
+  const ts = Date.now();
+  const dests = built.runDests.map(d => ({ name: d.name || '', path: d.path }));
+  let ok = false;
+  try{ ok = await window.ingesto.historyLocalAppend(built.newRecs.map(rec => ({ ts, rec, dests }))); }catch(_){ ok = false; }
+  if(ok === false) showToast('This ingest could not be added to the history kept on this computer. The reports on the drives are not affected.', 'warn', 9000);
+}
+// Which view is shown. Without a destination there is no drive to read, so
+// the view is the computer's, whatever was chosen.
+function historyViewNow(){ return (S.historyView === 'computer' || !S.dests.length) ? 'computer' : 'drives'; }
+function setHistoryView(v){
+  if(v !== 'drives' && v !== 'computer') return;
+  S.historyView = v;
+  refreshSessionLog();
+}
+// The entries of the computer's history, as rows of the list. A card whose
+// folder is still on one of its drives can be opened there; one whose drives
+// were erased or unplugged keeps its line and says so.
+function localHistoryRows(entries){
+  return (Array.isArray(entries) ? entries : []).map(e => {
+    const here = e.dests.filter(d => d.present);
+    return { rec: e.rec, ts: e.ts, local: true,
+             drives: e.dests.map(d => d.name || d.path),
+             gone: here.length === 0,
+             destPath: here.length ? here[0].path : '' };
+  }).sort((a,b) => b.ts - a.ts);
+}
 async function refreshSessionLog(){
   const card = document.getElementById('sess-card');
   if(!card) return;
   const dests = S.dests.slice();
-  if(!dests.length){ card.style.display='none'; return; }
   // One read at a time: it touches the drives. A call that arrives during a
   // read is REMEMBERED rather than dropped. Dropping it would mean that dropping
   // two destinations in quick succession leaves the log describing only the
@@ -49,6 +94,21 @@ async function refreshSessionLog(){
   if(_sessBusy){ _sessAgain = true; return; }
   _sessBusy = true;
   try{
+    const view = historyViewNow();
+    if(view === 'computer'){
+      let entries = [];
+      try{ entries = await window.ingesto.historyLocalRead(); }catch(_){ entries = []; }
+      const rows = localHistoryRows(entries);
+      // Without a destination and with nothing kept, there is nothing to
+      // show: the window stays as light as it opens.
+      if(!dests.length && !rows.length){ card.style.display='none'; return; }
+      _sessRows = rows;
+      renderHistoryChoice(view);
+      renderSessionLog(rows);
+      card.style.display='flex';
+      return;
+    }
+    renderHistoryChoice(view);
     // Each destination answers with the records of ITS report. The same card
     // written to two drives appears once, with both drive names beside it.
     const byKey = new Map();
@@ -103,6 +163,7 @@ function sessDetails(row){
   const cell=(k,v,wide,user)=>`<div class="sd-cell${wide?' sd-wide':''}"><div class="sd-k">${k}</div><div class="sd-v"${user?' data-i18n-skip':''}>${v}</div></div>`;
   return `<div class="sess-det">`
     + cell('DATE', esc(r.date||'-'))
+    + (Number.isFinite(r.clips)?cell('CLIPS', esc(String(r.clips))):'')
     + cell('FILES', esc(String(r.files!=null?r.files:'-')))
     + cell('SIZE', bytes?esc(fmtSize(bytes)):'-')
     + cell('DURATION', total?esc(fmtReportDur(total)):'-')
@@ -115,6 +176,29 @@ function sessDetails(row){
     + (r.rclass==='r-err'||r.rclass==='r-suspect'?cell('RESULT', esc(r.result||''), true):'')
     + `</div>`;
 }
+// "02.11.2026", from a time in ms.
+function fmtDay(ts){
+  const d=new Date(ts), p=x=>String(x).padStart(2,'0');
+  return isNaN(d) ? '-' : `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`;
+}
+// The two choices beside the title, the line under the list and the eraser
+// follow the view shown.
+function renderHistoryChoice(view){
+  document.querySelectorAll('#sess-card .ss-opt').forEach(b => {
+    const on = b.dataset.v === view;
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+    // Without a destination there is no drive to read.
+    if(b.dataset.v === 'drives') b.disabled = !S.dests.length;
+  });
+  const fd=document.getElementById('sess-ft-drives'), fc=document.getElementById('sess-ft-computer');
+  if(fd) fd.style.display = view === 'computer' ? 'none' : '';
+  if(fc) fc.style.display = view === 'computer' ? '' : 'none';
+  const clr=document.getElementById('sess-clear');
+  if(clr){
+    const t = view === 'computer' ? 'Delete the history kept on this computer' : 'Clear the history (the reports on the drives are kept)';
+    clr.title = t; clr.setAttribute('aria-label', view === 'computer' ? t : 'Clear the ingest history');
+  }
+}
 const SESS_ICON = {
   'r-ok':      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#35c98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M20 6 9 17l-5-5"/></svg>',
   'r-err':     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f2555a" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg>',
@@ -126,6 +210,14 @@ function renderSessionLog(rows){
   if(!list) return;
   const clr=document.getElementById('sess-clear');
   if(clr) clr.disabled = !rows.length;
+  const local = historyViewNow() === 'computer';
+  if(!rows.length && local){
+    list.innerHTML = `<div class="sess-empty">${S.historyLocal
+      ? 'Nothing has been ingested on this computer yet.'
+      : 'The history is not kept on this computer. It can be switched on in Settings.'}</div>`;
+    if(sum) sum.textContent='';
+    return;
+  }
   if(!rows.length){
     if(S.historyClearedAt){
       const d=new Date(S.historyClearedAt), p=x=>String(x).padStart(2,'0');
@@ -143,8 +235,11 @@ function renderSessionLog(rows){
   // "Show it again" lives here too, not in the empty state only. Plug a second
   // drive that has its own history and the list is not empty any more: the way
   // back would disappear while the first drive's lines stayed hidden for ever.
-  const hiddenN = (Array.isArray(S.historyHidden) ? S.historyHidden : []).length;
-  if(sum) sum.innerHTML = esc(`${rows.length} card${rows.length>1?'s':''} · ${fmtSize(bytes)}`)
+  const hiddenN = local ? 0 : (Array.isArray(S.historyHidden) ? S.historyHidden : []).length;
+  // The computer's history says how far back it goes: that is what an export
+  // of a whole shoot is checked against.
+  const since = local ? ` · since ${fmtDay(rows[rows.length-1].ts)}` : '';
+  if(sum) sum.innerHTML = esc(`${rows.length} card${rows.length>1?'s':''} · ${fmtSize(bytes)}${since}`)
     + (hiddenN ? ` · <button class="sess-restore">${hiddenN} hidden, show again</button>` : '');
   { const rb = sum && sum.querySelector('.sess-restore'); if(rb) rb.onclick = function(){ restoreIngestHistory(); }; }
   list.innerHTML=rows.map((row,idx)=>{
@@ -157,8 +252,9 @@ function renderSessionLog(rows){
     const readBack = !['m-fast','m-sizecheck','m-verified'].includes(r.modeClass);
     const state=cls==='r-err'?'FAILED':(cls==='r-suspect'?'SUSPECT':(readBack?'VERIFIED':'COPIED'));
     // Two drives is the common case and reads better as a count; one drive is
-    // named, because knowing WHICH one is the useful part.
-    const drives=row.drives.length>1?`${row.drives.length} drives`:esc(row.drives[0]||'');
+    // named, because knowing WHICH one is the useful part. The name is the
+    // user's and never translated; the hint on the box around it is ours.
+    const drives=row.drives.length>1?`${row.drives.length} drives`:`<span data-i18n-skip>${esc(row.drives[0]||'')}</span>`;
     const open = _sessOpen.has(historyKey(r));
     return `<div class="sess-item${open?' open':''}"><div class="sess-row" role="button" tabindex="0" data-i="${idx}"
       aria-expanded="${open?'true':'false'}" aria-label="Details of ${esc(r.card||'')}">
@@ -167,9 +263,9 @@ function renderSessionLog(rows){
       <span class="sess-n">${esc(r.n||'')}</span>
       <span class="sess-name">${esc(r.card||'')}</span>
       <span class="sess-folder">${esc(r.folder||r.card||'')}</span>
-      <span class="sess-drives"${row.drives.length>1?'':' data-i18n-skip'}>${drives}</span>
+      <span class="sess-drives${row.gone?' gone':''}"${row.gone?` title="Not on a connected drive any more"`:''}>${drives}</span>
       <span style="font-size:9px;font-weight:700;letter-spacing:.06em;color:${col};background:${col}26;padding:2px 6px;border-radius:4px;flex-shrink:0;">${state}</span>
-      <button class="sess-rev" data-i="${idx}" aria-label="Reveal ${esc(r.card||'')} on the destination" title="Reveal on the destination"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>
+      ${row.gone ? '<span class="sess-rev-off"></span>' : `<button class="sess-rev" data-i="${idx}" aria-label="Reveal ${esc(r.card||'')} on the destination" title="Reveal on the destination"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>`}
     </div>${sessDetails(row)}</div>`;
   }).join('');
   // A click on the line, or Enter / Space, opens its details. The reveal
@@ -322,10 +418,16 @@ function onComplete(R){
   renderCounter();
   updateBtn();persistPrefs();
   window.ingesto.setPowerBlock(false);
-  if(S.run && S.run.report && S.run.report.any){
-    // The log reads the reports, so it is refreshed AFTER they are written.
-    updateReports(R, reportBase, S.run).then(()=>refreshSessionLog()).catch(()=>{});
-  } else { refreshSessionLog(); }
+  // The records of this run, built once: the reports on the drives and the
+  // history kept on this computer hold the same ones.
+  let built = null;
+  try{ built = buildRunRecords(R, reportBase, S.run); }catch(e){ console.error('records', e); }
+  // The log reads the reports and the computer's history, so it is refreshed
+  // AFTER both are written.
+  const kept = (built && S.historyLocal) ? keepLocalHistory(built) : Promise.resolve();
+  const reports = (built && S.run && S.run.report && S.run.report.any)
+    ? updateReports(R, reportBase, S.run, built) : Promise.resolve();
+  Promise.allSettled([kept, reports]).then(()=>{ refreshSessionLog(); renderHistorySettings(); });
   // Both read S.run.dests / S.run.sources and are asynchronous, so the snapshot
   // is handed to them explicitly and released only once they hold it.
   const run = S.run;
@@ -476,8 +578,13 @@ function failureVerdict(R, ctx){
   const unstable=R.reduce((a,r)=>a+((r.unstableFiles&&r.unstableFiles.length)||0),0);
   if(unstable) return { title:['THIS CARD IS NOT GIVING','THE SAME DATA\u00a0TWICE'], cls:'t-bad',
     ico:'err', lead:KEEP+' Copy it again on another\u00a0reader.', leadKind:'bad' };
+  // A share failing its SMB signature check: another reader would change
+  // nothing, another way to reach the card would.
   if(R.some(r=>r.scanIncomplete)) return { title:['PART OF THIS CARD','COULD NOT BE\u00a0READ'],
-    cls:'t-bad', ico:'err', lead:KEEP+' Copy it again on another\u00a0reader.', leadKind:'bad' };
+    cls:'t-bad', ico:'err', leadKind:'bad',
+    lead: R.some(r=>(r.errorList||[]).some(e=>isUnlistedFolder(e) && isSmbSignature(e.error)))
+      ? KEEP+' Copy it again from another computer or\u00a0share.'
+      : KEEP+' Copy it again on another\u00a0reader.' };
   const srcFail=R.some(r=>(r.errorList||[]).some(e=>e.origin==='source'));
   if(srcFail) return { title:['THIS CARD COULD NOT','BE READ IN\u00a0FULL'], cls:'t-bad', ico:'err',
     lead:KEEP+' Copy it again on another\u00a0reader.', leadKind:'bad' };
@@ -513,6 +620,26 @@ function humanErrno(msg){
   for(const [re,text,code] of M) if(re.test(t)) return { text, code };
   return null;
 }
+// A folder of the card the engine could not list (engine.js, scanFail).
+function isUnlistedFolder(e){
+  return !!e && e.phase==='scan' && /^folder could not be read on the source: /.test(String(e.error||''));
+}
+// Windows refusing the answer of a network share whose signature does not
+// check out (0x80090006, "Invalid Signature"; Node names it "Unknown system
+// error -214689381..."). Seen with a share served by a Mac.
+function isSmbSignature(msg){
+  return /Invalid Signature|Unknown system error -21468938/i.test(String(msg||''));
+}
+// What the system answered, without the path it repeats: "Unknown system error
+// -214689381: Unknown system error -214689381, scandir 'M:\\...'" becomes
+// "Unknown system error -214689381".
+function unlistedReason(msg){
+  if(isSmbSignature(msg)) return 'invalid SMB signature';
+  let t=String(msg||'').replace(/^folder could not be read on the source: /,'').replace(/, (scandir|opendir) '.*$/,'').trim();
+  const i=t.indexOf(': ');
+  if(i>0 && t.slice(i+2)===t.slice(0,i)) t=t.slice(0,i);
+  return t.slice(0,160);
+}
 // One entry per CAUSE, each carrying its files. Order matters: the most serious
 // first, because the operator reads the top of the block and acts.
 function buildFailureGroups(R){
@@ -541,10 +668,22 @@ function buildFailureGroups(R){
       'exists. Copying the card again will not help. They were left out of the verification list.')
       .files.push(...unstable);
   }
+  // A folder of the card that could not be listed is named here, with what the
+  // system answered: it is a folder (its files were never seen), not a file
+  // that failed to copy.
   if(R.some(r=>r.scanIncomplete)){
-    add(g,'scan','Part of the card could not be read at all',
-      'The file counts above describe what ingesto could see. There may be more on the card.',
-      '', 'folder').files.push('(the card could not be listed completely)');
+    const dirs=R.flatMap(r=>(r.errorList||[]).filter(isUnlistedFolder));
+    // A network share that refuses its own answer is not a failing card: said
+    // so, or the operator throws away a good card or a good reader.
+    const share=dirs.some(e=>isSmbSignature(e.error));
+    const x=add(g,'scan','Part of the card could not be read at all',
+      share ? 'The network share refused to list these folders: its answer failed the SMB signature check. '+
+              'The card is not in question. This happens between Windows and the file sharing of macOS: '+
+              'copy the card from the computer that shares it, or from another share.'
+            : 'The file counts above describe what ingesto could see. There may be more on the card.',
+      '', 'folder');
+    if(dirs.length) x.files.push(...dirs.map(e=>{ const why=unlistedReason(e.error); return why ? `${e.file}  (${why})` : e.file; }));
+    else x.files.push('(the card could not be listed completely)');
   }
   for(const r of R) for(const e of (r.errorList||[])){
     if(e.phase==='warning' || e.notQuarantined) continue;   // remarks live elsewhere
@@ -558,6 +697,7 @@ function buildFailureGroups(R){
       continue;
     }
     if(e.file && String(e.file).startsWith('(')) continue;   // sidecars have their own remark
+    if(isUnlistedFolder(e)) continue;                          // named under "could not be read at all"
     // Order matters. A read-back that fails with EIO is a verify failure, not a
     // file that was never copied: the copy IS on the drive, quarantined. Saying
     // "not copied" would send the operator looking for a file that is there.
@@ -689,4 +829,72 @@ function showOneEngineRefusal(R){
     buttons:[CANCEL] };
   return showRefusal(Object.assign({ kind:'block', lead:'Nothing has been written.',
                                      code:r0.refusalCode }, spec || fallback));
+}
+
+// ─── Export of the computer's history ───────────────────────────────────────
+// One report for a period: the same HTML, CSV and JSON as on a destination,
+// built from the entries this computer kept. The period is asked in days,
+// both ends included.
+const isoDay = (ts) => { const d=new Date(ts), p=x=>String(x).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
+function historyPeriod(entries, fromDay, toDay){
+  const from = new Date(fromDay + 'T00:00:00').getTime(), to = new Date(toDay + 'T23:59:59.999').getTime();
+  if(!Number.isFinite(from) || !Number.isFinite(to) || from > to) return [];
+  return entries.filter(e => e.ts >= from && e.ts <= to).sort((a,b) => a.ts - b.ts);
+}
+async function exportLocalHistory(){
+  let entries = [];
+  try{ entries = await window.ingesto.historyLocalRead(); }catch(_){ entries = []; }
+  if(!entries.length){ showToast('Nothing to export: no ingest is kept on this computer.', 'info', 5000); return; }
+  const first = Math.min(...entries.map(e => e.ts));
+  const choice = await askHistoryExport(isoDay(first), isoDay(Date.now()));
+  if(!choice) return;
+  const picked = historyPeriod(entries, choice.from, choice.to);
+  if(!picked.length){ showToast('No ingest in this period.', 'info', 5000); return; }
+  const records = picked.map(e => e.rec);
+  const created = new Date(picked[0].ts).toISOString(), now = new Date().toISOString();
+  const label = trf('History of this computer, {from} to {to}', { from: fmtDay(new Date(choice.from+'T12:00:00').getTime()), to: fmtDay(new Date(choice.to+'T12:00:00').getTime()) });
+  const stem = `INGESTO_history_${choice.from.replace(/-/g,'')}_${choice.to.replace(/-/g,'')}`;
+  const files = [];
+  if(choice.html) files.push({ name: stem+'.html', content: await buildReportHtml(created, now, label, records) });
+  if(choice.csv)  files.push({ name: stem+'.csv',  content: buildReportCsv(records) });
+  if(choice.json) files.push({ name: stem+'.json', content: buildReportJson(created, now, label, records) });
+  let res = null;
+  try{ res = await window.ingesto.historyExport(files); }catch(_){ res = null; }
+  if(res && res.canceled) return;
+  if(!res || !res.ok){ showToast('The history could not be exported. Check that the folder can be written to.', 'error', 8000); return; }
+  showToast(`History exported: ${picked.length} ingest${picked.length>1?'s':''}, in "${res.dir}".`, 'success', 7000);
+}
+// Asks the period and the formats. Resolves { from, to, html, csv, json }
+// (days as YYYY-MM-DD), or null on Cancel, Escape or a click outside.
+function askHistoryExport(fromDay, toDay){
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.id = 'histexport-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:6000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const sw = (id, label, on) => `<span class="hx-fmt"><label class="switch"><input type="checkbox" id="${id}" aria-label="${label}"${on?' checked':''}><span class="slider"></span></label><span data-i18n-skip>${label}</span></span>`;
+    ov.innerHTML = `<div class="mi-card" style="max-width:400px;">`+
+      `<div class="mi-h">${esc(tr('Export history'))}</div>`+
+      `<div class="mi-sub">${esc(tr('One report for every ingest of the period.'))}</div>`+
+      `<div class="hx-row"><label>${esc(tr('From'))}<input type="date" id="hx-from" value="${esc(fromDay)}" max="${esc(toDay)}"></label>`+
+      `<label>${esc(tr('To'))}<input type="date" id="hx-to" value="${esc(toDay)}"></label></div>`+
+      `<div class="hx-fmts">${sw('hx-html','HTML',true)}${sw('hx-csv','CSV',true)}${sw('hx-json','JSON',false)}</div>`+
+      `<div class="vp-actions"><button class="vp-ign" id="hx-no">${esc(tr('Cancel'))}</button>`+
+      `<button class="vp-use" id="hx-ok">${esc(tr('Export'))}</button></div></div>`;
+    document.body.appendChild(ov);
+    const $ = id => ov.querySelector('#'+id);
+    let done = false;
+    const finish = (v) => { if(done) return; done = true; document.removeEventListener('keydown', onKey, true); ov.remove(); resolve(v); };
+    const onKey = (e) => { if(e.key === 'Escape'){ e.preventDefault(); finish(null); } };
+    document.addEventListener('keydown', onKey, true);
+    // Nothing to write without a format, nor with a period that ends before it starts.
+    const check = () => { $('hx-ok').disabled = !($('hx-html').checked || $('hx-csv').checked || $('hx-json').checked)
+                                               || !$('hx-from').value || !$('hx-to').value || $('hx-from').value > $('hx-to').value; };
+    ['hx-html','hx-csv','hx-json','hx-from','hx-to'].forEach(id => { $(id).addEventListener('change', check); $(id).addEventListener('input', check); });
+    $('hx-ok').onclick = () => finish({ from: $('hx-from').value, to: $('hx-to').value,
+                                        html: $('hx-html').checked, csv: $('hx-csv').checked, json: $('hx-json').checked });
+    $('hx-no').onclick = () => finish(null);
+    ov.onclick = (e) => { if(e.target === ov) finish(null); };
+    check();
+    setTimeout(() => $('hx-ok').focus(), 0);
+  });
 }

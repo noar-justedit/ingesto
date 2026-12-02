@@ -3,6 +3,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-fast-1/001_A001",
@@ -81,6 +82,7 @@
    },
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-fast-2/001_A001",
@@ -325,6 +327,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-size/001_A001",
@@ -459,6 +462,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-sec-1/001_A001",
@@ -537,6 +541,7 @@
    },
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-sec-2/001_A001",
@@ -729,6 +734,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-pro/001_A001",
@@ -871,6 +877,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-pro2/001_A001",
@@ -1010,6 +1017,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-md5/001_A001",
@@ -1152,6 +1160,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-log/001_A001",
@@ -1230,6 +1239,7 @@
    },
    {
     "canceled": false,
+    "clips": 1,
     "copiedBytes": 2048,
     "copiedFiles": 1,
     "destPath": "<tmp>/d-log/002_A001",
@@ -1424,6 +1434,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": null,
     "copiedBytes": 0,
     "copiedFiles": 0,
     "destPath": "<tmp>/d-ref/001_A001",
@@ -1481,6 +1492,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-sub/DAY01/001_A001_noar",
@@ -1623,6 +1635,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4316827,
     "copiedFiles": 6,
     "destPath": "<tmp>/d-ff/001_A001",
@@ -1728,6 +1741,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4203523,
     "copiedFiles": 5,
     "destPath": "<tmp>/d-ff2/001_A001",
@@ -1828,6 +1842,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": 2,
     "copiedBytes": 4325923,
     "copiedFiles": 9,
     "destPath": "<tmp>/d-batch/001_A001",
@@ -1906,6 +1921,7 @@
    },
    {
     "canceled": false,
+    "clips": 1,
     "copiedBytes": 5200,
     "copiedFiles": 2,
     "destPath": "<tmp>/d-batch/002_B001",
@@ -2023,6 +2039,7 @@
   "results": [
    {
     "canceled": false,
+    "clips": null,
     "copiedBytes": 0,
     "copiedFiles": 0,
     "destPath": "<tmp>/d-empty/001_A001",

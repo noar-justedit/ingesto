@@ -80,7 +80,7 @@ vm.runInContext([
   extractFn(REND, 'renderSummaryNotes'),
   // The real failure grouping, so "thirty corrupt files are ONE line" is a fact
   // this suite can check rather than a claim in a comment.
-  extractFn(REND, 'humanErrno'), extractFn(REND, 'buildFailureGroups'),
+  extractFn(REND, 'humanErrno'), extractFn(REND, 'isUnlistedFolder'), extractFn(REND, 'isSmbSignature'), extractFn(REND, 'unlistedReason'), extractFn(REND, 'buildFailureGroups'),
   extractFn(REND, 'tr'), extractFn(REND, 'driveNameOf'), extractFn(REND, 'failureVerdict'),
   // Wrapped, not stubbed: the gate inside it is what decides whether a DIT is
   // offered the button that comes just before formatting the card.
@@ -605,6 +605,47 @@ console.log('\nthe window still refuses to call a bad run good');
   ok(b.title === 'TRANSFER STOPPED' && /t-warn/.test(b.tclass),
      'one stopped card out of two stops the whole run');
   ok(b.S._clearSrcOnClose === false, 'and the sources are NOT cleared behind it');
+}
+
+console.log('\na folder of the card that could not be listed is shown as a folder, with its cause (2.15.3)');
+{
+  // Seen on Windows, a card on a share served by a Mac: the folder of the
+  // clips could not be listed, and the window put it under "These files could
+  // not be read from the card", among files, without what Windows answered.
+  const msg = (d) => `folder could not be read on the source: Unknown system error -214689381: Unknown system error -214689381, scandir 'M:\\DAILIES\\001\\${d.replace('/', '\\')}'`;
+  const r = card({ success:false, errors:2, scanIncomplete:true, errorList:[
+    { file:'DCIM/DJI_001', phase:'scan', origin:'source', error: msg('DCIM/DJI_001') },
+    { file:'MISC/THM/DJI_001', phase:'scan', origin:'source', error: msg('MISC/THM/DJI_001') }] });
+  const groups = ctx.buildFailureGroups([r]);
+  const scan = groups.find(x => x.what === 'Part of the card could not be read at all');
+  ok(groups.length === 1 && scan && scan.unit === 'folder', 'one cause: part of the card could not be read, counted in folders');
+  ok(scan && scan.files.length === 2 && scan.files[0] === 'DCIM/DJI_001  (invalid SMB signature)' &&
+     scan.files[1] === 'MISC/THM/DJI_001  (invalid SMB signature)',
+     'each folder is named once, with the cause in plain words: ' + (scan && scan.files.join(' | ')));
+  ok(!groups.some(x => /These files could not be read/.test(x.what)), 'and it is not listed among the files');
+  // That error is a network share failing its own SMB signature check
+  // (Windows, share served by a Mac), not the card.
+  const v = ctx.failureVerdict([r], { canceled:false, ok:false });
+  ok(v && /Copy it again from another computer or.share\./.test(v.lead) && /^Do not format this card\./.test(v.lead),
+     'and the window does not send the operator to another reader: ' + (v && v.lead));
+  const v2 = ctx.failureVerdict([card({ success:false, errors:1, scanIncomplete:true, errorList:[
+    { file:'DCIM', phase:'scan', origin:'source', error:"folder could not be read on the source: EIO: i/o error, scandir 'x'" }] })], { canceled:false, ok:false });
+  ok(v2 && /another.reader\./.test(v2.lead), 'a card that fails to list still sends to another reader');
+  ok(scan && /refused to list these folders/.test(scan.why) && /The card is not in question/.test(scan.why),
+     'a share that failed the SMB signature check is named as the cause, not the card');
+  // Any other system answer is shown as it came, without the path it repeats.
+  const o = ctx.buildFailureGroups([card({ success:false, errors:1, scanIncomplete:true, errorList:[
+    { file:'DCIM/100MSDCF', phase:'scan', origin:'source',
+      error:"folder could not be read on the source: EIO: i/o error, scandir '/Volumes/A001/DCIM/100MSDCF'" }] })]);
+  const os2 = o.find(x => x.what === 'Part of the card could not be read at all');
+  ok(os2 && os2.files[0] === 'DCIM/100MSDCF  (EIO: i/o error)' && /There may be more on the card/.test(os2.why),
+     'another error keeps what the system answered and the usual explanation: ' + (os2 && os2.files[0]));
+  // A file of the card that failed is still a file.
+  const f = ctx.buildFailureGroups([card({ success:false, errors:1, scanIncomplete:true, errorList:[
+    { file:'DCIM/C0001.MP4', phase:'scan', origin:'source', error:'entry could not be read on the source: Unknown system error -1' }] })]);
+  ok(f.some(x => /These files could not be read/.test(x.what) && x.files[0] === 'DCIM/C0001.MP4') &&
+     f.some(x => x.what === 'Part of the card could not be read at all' && x.files[0] === '(the card could not be listed completely)'),
+     'a file that could not be measured stays among the files');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

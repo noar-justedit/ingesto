@@ -177,10 +177,25 @@
     node.data = applied;
   }
 
-  function translateAttrs(el) {
-    if (el.closest && el.closest(USER_DATA)) return;
-    for (var i = 0; i < ATTRS.length; i++) {
-      var a = ATTRS[i];
+  /* What a field says about itself, as opposed to what is typed in it: the
+   * hint shown while it is empty, and its name for a screen reader. */
+  var FIELD_HINTS = ['placeholder', 'data-ph', 'aria-label'];
+
+  /* A field holding user data (the notes of a card): what is typed in it is
+   * the user's, its hint and its name are the interface's. The notes editor
+   * is a field whether it can be typed in or not: during an ingest it is
+   * locked (contenteditable="false") and still shows its hint. */
+  function isUserField(el) {
+    if (!(el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.hasAttribute('contenteditable'))) return false;
+    return !!(el.matches && el.matches(USER_DATA)) && !(el.parentElement && el.parentElement.closest(USER_DATA));
+  }
+
+  /* `fieldOnly`: el is a field holding user data (see isUserField). */
+  function translateAttrs(el, fieldOnly) {
+    if (!fieldOnly && el.closest && el.closest(USER_DATA)) return;
+    var list = fieldOnly ? FIELD_HINTS : ATTRS;
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
       if (!el.hasAttribute(a)) continue;
       var orig = el.getAttribute(a);
       var rec = touchedAttr.get(el);
@@ -255,7 +270,12 @@
     if (node.nodeType !== 1) return;
     var el = node;
     if (SKIP_TAGS[el.tagName]) return;
-    if (el.matches && el.matches(USER_DATA)) return;
+    if (el.matches && el.matches(USER_DATA)) {
+      // A field that holds user data still has a hint of ours. Only the field
+      // itself: nothing inside user data is ever looked at.
+      if (isUserField(el)) translateAttrs(el, true);
+      return;
+    }
     if (el.isContentEditable && el.parentElement && el.parentElement.isContentEditable) return;
     if (el.tagName === 'TEXTAREA') { translateAttrs(el); return; }   // its content is the user's
     if (el.getAttribute('contenteditable') === 'true') { translateAttrs(el); return; }
@@ -309,7 +329,7 @@
         var m = muts[i];
         try {
           if (m.type === 'characterData') walk(m.target.parentElement && isBlock(m.target.parentElement) ? m.target.parentElement : m.target);
-          else if (m.type === 'attributes') translateAttrs(m.target);
+          else if (m.type === 'attributes') translateAttrs(m.target, isUserField(m.target));
           else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
         } catch (e) { /* one node failing must not stop the others */ }
       }

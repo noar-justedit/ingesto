@@ -2,6 +2,70 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.15.3 (2026-12-02)
+Fixed
+- The end-of-ingest window names a folder of the card that could not be read
+  as a folder, with the reason, instead of listing it among the files.
+- A network share whose answer fails the SMB signature check (seen on
+  Windows, with a share served by a Mac: "Invalid Signature") is named as the
+  cause: the card is not in question, and the window no longer sends the
+  operator to another card reader.
+
+## 2.15.2 (2026-12-02)
+Fixed
+- During an ingest, the figures of the queue (Copying, Files Remaining...)
+  covered its ring and its title. Since 2.15.1, on every system.
+- In a narrow window (French, or volumes hidden), the refresh button fell
+  onto the volumes. Since 2.15.1. The volume tools now go onto a second line
+  together, at the right, instead of leaving one icon alone.
+- The figures of the queue are never cut any more ("CHECKS R...", "88.3 ..."):
+  each box is as wide as its figure, only the name of the file being copied
+  may end in "...". In a window near its minimum width they go on two rows.
+- In French and Chinese: the hint of the notes field during an ingest, the
+  "N hidden" counter of the volumes, the HIDDEN tag of a hidden volume and
+  the hint of a drive no longer connected in the history stayed in English.
+
+## 2.15.1 (2026-12-02)
+Fixed
+- The titles above the cards (Sources, Loaded Cards, Counter, Mounted
+  Volumes, Destinations, Folder Structure, Templates) follow one rule: same
+  height, same distance to the edge of their card and to the card below. The
+  three columns start at the same height. Counter was half covered by its
+  card since 2.13.0.
+- Insert and "/" sit on the title row of Folder Structure, like the icons of
+  Templates; the card below holds the template alone.
+- Linux: a network share opened from the file manager (GVfs), sshfs or rclone
+  was announced as a virtual volume (CODEX), which turned off the camera
+  detection and the PRO card re-read. CODEX Platform exists for macOS only:
+  on Linux, only a volume named "_hde" is now treated as HDE.
+
+## 2.15.0 (2026-12-02)
+From feedback on a real shoot (thank you Manuel López).
+
+Fixed
+- Verify and Card re-read showed no progress since 2.11.0: NaN in Checks
+  Remaining and Data Remaining, no speed, no ETA, a ring stuck at the end of
+  the copy, and a check mark from the start of the card re-read. The
+  verification itself and its result were never affected.
+- Sony cards recorded in X-OCN (AXS cards, everything under <card>_CINE) are
+  recognised: an FX5 is named as one.
+- In French and Chinese, the hint of the notes field of a card ("Shooting
+  notes, lens info, location…") stayed in English.
+
+New
+- Size and clips of a card, as soon as it is loaded: total size, clips, files.
+  The clips are counted per format (Sony, RED, ARRIRAW, ARRI MXF, Blackmagic
+  RAW, Canon XF, P2, GoPro, Insta360, CinemaDNG, MP4/MOV), proxies left out;
+  no figure for a format ingesto does not know. They are in the ingest queue,
+  on the end-of-ingest window and in the three report formats (the CSV gets a
+  Clips column, at the end).
+- Ingest history kept on this computer, beside the one read from the drives:
+  it stays when a drive is erased or unplugged. The history shows Drives or
+  Computer; from Computer, Export writes one report (HTML, CSV, JSON) for a
+  period. In Settings, Ingest History (on by default) says how many ingests
+  are kept and since when, with Delete history and Auto purge (off by
+  default, 30 days, applied when ingesto starts).
+
 ## 2.14.0 (2026-11-06)
 - Folder Names, in Settings: Strict (letters, digits, _ and -; accents become
   plain letters, spaces are removed as you type) or Flexible (spaces, accents

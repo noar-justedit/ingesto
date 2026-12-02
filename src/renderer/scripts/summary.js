@@ -19,6 +19,10 @@ function showSummary(R, opt){
   const sum=(f)=>G.reduce((a,g)=>a+(f(g)||0),0);
   const tf=sum(g=>g[0].totalFiles);
   const tb=sum(g=>g[0].totalBytes);
+  // Clips of what was ingested. Shown only when every card has a count: a
+  // total over some of the cards would read as the total of all of them.
+  const clipsKnown = G.length>0 && G.every(g=>g[0].clips!=null);
+  const tc = clipsKnown ? sum(g=>g[0].clips) : null;
   // A file only counts as copied once it made it to EVERY destination of that
   // card — the weakest destination is the honest number.
   const cf=sum(g=>Math.min(...g.map(r=>r.copiedFiles)));
@@ -157,7 +161,8 @@ function showSummary(R, opt){
   // number twice. When files were skipped, the second figure worth showing is what
   // the card holds in total.
   const onCard = skipped>0 ? cf+skipped : tf;
-  const rows=[ modeTile, srow('Files', skipped>0?`${cf}/${onCard}`:String(cf)),
+  const rows=[ modeTile, ...(tc!=null ? [srow('Clips', String(tc))] : []),
+               srow('Files', skipped>0?`${cf}/${onCard}`:String(cf)),
                srow('Total size', fmtSize(tb)) ];
   // Only the tempos the mode actually spent. FAST has no verify pass, SECURE
   // has no second read: an empty cell invites the question "why is it empty".
@@ -183,7 +188,9 @@ function showSummary(R, opt){
   if(skipped>0) t2.push(`<div class="srow" style="grid-column:1/-1"><div class="sr-lbl">Not copied</div>`+
     `<div class="sr-note">${skipped} file${skipped>1?'s':''} already verified on this destination, `+
     `left out on&nbsp;purpose</div></div>`);
-  document.getElementById('s-grid').innerHTML = rows.join('');
+  { const g1=document.getElementById('s-grid');
+    g1.style.gridTemplateColumns='repeat('+rows.length+',1fr)';   // three tiles, four with the clips
+    g1.innerHTML = rows.join(''); }
   const g2=document.getElementById('s-grid2');
   g2.className='sum-grid2'+(t2.length>=5?' n5':'');
   g2.style.gridTemplateColumns='repeat('+Math.min(t2.length,5)+',1fr)';
@@ -206,7 +213,7 @@ function showSummary(R, opt){
         `<div class="sc-open${many?' clk':''}"${many?` data-js="toggle-card"`:''}>`+
           (many?`<span class="sc-caret" id="sc-car-${gi}">&#9656;</span>`:'')+
           `<span class="sc-name">${esc(g[0].sourceName)}</span>`+
-          `<span class="sc-count">${cfg} file${cfg===1?'':'s'}</span>`+
+          `<span class="sc-count">${g[0].clips!=null ? esc(plurClips(g[0].clips))+' · ' : ''}${cfg} file${cfg===1?'':'s'}</span>`+
         `</div>`+
         `<button class="mini-btn ej" id="sc-ej-${gi}" style="display:none">EJECT</button>`+
       `</div>`+

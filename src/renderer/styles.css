@@ -531,11 +531,14 @@ transition:color .15s,opacity .15s;opacity:.85;flex-shrink:0;}
 #vols-hd{padding:14px 18px 10px;border-bottom:1px solid var(--border);
 display:flex;align-items:center;gap:9px;flex-shrink:0;flex-wrap:wrap;row-gap:8px;}
 #vols-hd > *{flex:0 0 auto;}
+#vols-hd .vh-title{display:flex;align-items:center;gap:9px;min-height:28px;}
+#vols-hd .vh-tools{display:flex;align-items:center;gap:9px;margin-left:auto;}
 #vols-hd h2{white-space:nowrap;}
 #vols-hd h2{font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);}
 .vcnt{font-size:13px;color:var(--text3);background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1px 7px;}
 .vcnt.vcnt-hidden{color:var(--red);background:var(--red-d);border-color:var(--red-g);}
-#refresh-btn{padding:6px;background:transparent;border:0;
+/* 28 px high (17 px icon): the height of a title row, see "The title of a card". */
+#refresh-btn{padding:5px 6px;background:transparent;border:0;
 border-radius:7px;color:var(--text3);cursor:pointer;
 transition:all .15s;display:flex;align-items:center;justify-content:center;}
 #refresh-btn:hover{color:var(--text);background:var(--bg3);}
@@ -679,8 +682,6 @@ font-family:var(--mono);font-variant-numeric:tabular-nums;}
 #tf-stats{display:none;padding:9px 18px 10px;border-bottom:1px solid var(--border);
 gap:8px;flex-shrink:0;--pb-color:var(--green);}
 #tf-stats.on{display:flex;}
-#tf-stats .sbox-file{flex:1.8;}
-#tf-stats .sbox-size{flex:1.25;}
 #tf-stats .slabel{font-size:9.5px;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #tf-stats .sval{font-size:16px;}
 .tf-spark{position:absolute;left:0;bottom:0;width:100%;height:70%;opacity:.3;pointer-events:none;}
@@ -1422,14 +1423,19 @@ body.ingesting .ci-clear{opacity:.35;pointer-events:none;}
    rien a faire sous elle, et il la reduirait a une lucarne. */
 body.tf-on #sess-card{display:none !important;}
 
-/* 7. Chaque case de chiffres de la file prend la part de ce qu elle affiche :
-   a largeur egale, "CHECKS REMAINING" et "40.3 GB (102.3 GB)" seraient coupes
-   a 1500 px, pendant que ETA garderait de la place pour trois caracteres. */
-#tf-stats .sbox-file{flex:1.35;}
-#tf-stats .sbox-files{flex:1.2;}
-#tf-stats .sbox-size{flex:1.6;}
-#tf-stats .sbox-spd{flex:1.1;}
-#tf-stats .sbox-eta{flex:.75;}
+/* 7. The figures of the queue are never cut. Each box is as wide as what it
+   shows; the name of the file being copied takes what is left, and it is
+   the only one that may end in "…". Boxes of fixed shares cut "CHECKS
+   REMAINING" and "123.4 GB (456.7 GB)" as soon as the column narrowed.
+   When the centre column is under 640 px (a window near its minimum width)
+   six boxes in a row would leave the file name a few pixels: they go on two
+   rows of three, the file name first. */
+#center{container-type:inline-size;container-name:center;}
+#tf-stats .sbox{flex:0 0 auto;}
+#tf-stats .sbox-file{flex:1 1 0;min-width:0;}
+@container center (max-width:640px){
+  #tf-stats.on{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;}
+}
 @media (max-width:1300px){ #tf-stats{gap:6px;padding:8px 12px 9px;} #tf-stats .sval{font-size:13px;} #tf-stats .slabel{font-size:8.5px;letter-spacing:.03em;} }
 
 /* 8. Kiosk : la carte chargee est creuse comme les champs, sans filet (ce
@@ -1560,3 +1566,73 @@ html:not([lang^="zh"]) .nm-zh{display:none;}
 .pp-cols.one{grid-template-columns:200px;}
 .pp-all{display:flex;align-items:center;gap:10px;padding:6px 8px 2px;font-size:12px;color:var(--text2);}
 .pp-all[hidden]{display:none;}
+
+/* What a loaded card holds, under its folder name: size, clips, files. */
+.sic-facts{display:flex;gap:12px;align-items:baseline;margin-top:5px;font-family:var(--mono);font-size:11px;color:var(--text3);}
+.sic-facts:empty{display:none;}
+.sic-facts b{color:var(--text);font-weight:700;font-size:12px;}
+
+/* History: the two views beside the title (the active one on a surface), a
+   drive that is gone, and the export window. */
+.sess-src{display:flex;gap:2px;margin-left:6px;}
+.ss-opt{all:unset;cursor:pointer;font-size:11px;font-weight:600;color:var(--text3);padding:4px 10px;border-radius:7px;}
+.ss-opt:hover{color:var(--text2);}
+.ss-opt.on{background:var(--ins);color:var(--text);}
+.ss-opt:disabled{opacity:.4;cursor:default;}
+.ss-opt:focus-visible{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
+.sess-drives.gone{opacity:.45;text-decoration:line-through;}
+.sess-rev-off{width:26px;flex-shrink:0;}
+#sess-export{background:var(--ins);border:none;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;flex-shrink:0;}
+#sess-export:hover{color:var(--text);}
+.hx-row{display:flex;gap:10px;margin:12px 0 14px;}
+.hx-row label{flex:1;font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:5px;}
+.hx-row input{all:unset;box-sizing:border-box;background:var(--ins);border-radius:8px;height:32px;padding:0 10px;font-family:var(--mono);font-size:12px;color:var(--text);color-scheme:dark;}
+.hx-row input:focus{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
+.hx-fmts{display:flex;gap:18px;font-size:12px;color:var(--text2);margin-bottom:16px;}
+.hx-fmt{display:flex;align-items:center;gap:8px;}
+#histexport-ov .vp-use:disabled{opacity:.4;cursor:default;}
+/* Settings, Ingest History. */
+.hist-kept{justify-content:space-between;}
+.hist-kept .set-sub-hint{margin:0;}
+#hist-delete{background:var(--bg4);border:none;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:600;color:var(--text);cursor:pointer;flex-shrink:0;}
+#hist-delete:disabled{opacity:.4;cursor:default;}
+.hist-days{all:unset;box-sizing:border-box;width:52px;height:28px;background:var(--bg2);border-radius:8px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--text);margin:0 8px;}
+.hist-days:focus{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
+.hist-unit{margin:0;}
+
+/* ── The title of a card ─────────────────────────────────────────────────────
+   One rule for every title that sits above a card (Sources, Loaded Cards,
+   Counter, Mounted Volumes, Destinations, Folder Structure, Templates): the
+   same row height whether or not it carries buttons, the same 4 px from the
+   left edge of its card, and the same 6 px between the row and the card.
+   28 px is a minimum, not a height: a row grows with what it holds when it
+   needs more (the ring of the ingest queue, buttons gone onto a second line)
+   instead of letting it fall on the card below. What sits in a title row is
+   28 px high at most, so the rows stay aligned the rest of the time.
+   The titles written inside a card (Ingest History, Copy Mode) are not
+   concerned. */
+.panel-hd, .panel-scroll > .sec-title, #counter-sec > .sec-title, #dst-setup > .sec-title, #vols-hd{
+  display:flex; align-items:center; box-sizing:border-box;
+  min-height:28px; flex-shrink:0; padding:0 4px; margin:0 0 -6px;
+}
+/* The column header is followed by the column itself, not by a 12 px gap. */
+.panel-hd{margin:0 0 6px;}
+/* The three columns start at the same height: Sources, Mounted Volumes and
+   Destinations on one line, their first cards on one line. */
+#center{padding-top:0;}
+/* The two wrappers exist to hide what they hold (no card: no counter; no
+   destination: no folder structure). Shown, they must not be boxes: their
+   children are the items of the column, spaced like the others. */
+#counter-sec, #dst-setup{display:contents;}
+body.no-src #counter-sec, body.no-dst #dst-setup{display:none;}
+
+/* Insert and "/" sit on the title row of Folder Structure, as the icons of
+   Templates sit on theirs: the card below holds the template alone. The
+   menu opens under the row, as wide as the column. */
+.fs-title{position:relative;gap:8px;}
+.fs-title .tpl-hd{position:static;margin:0;gap:6px;text-transform:none;letter-spacing:normal;}
+.fs-title .tipwrap:first-child{position:static;}
+.fs-title .tpl-ins, .fs-title .tpl-slash{background:var(--ins);height:25px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;}
+.fs-title .tpl-ins{color:var(--text2);}
+.fs-title .tpl-ins:hover{color:var(--text);}
+.fs-title .ins-menu{top:calc(100% + 4px);}

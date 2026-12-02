@@ -11,9 +11,12 @@ const path = require('path');
 // since version 8, the card's own volume on ALEXA LF / SXT / XT media, which
 // keeps its usual name. Both go through FUSE (macFUSE on macOS). The mount
 // table says so, whatever the name.
-// Not virtual, on purpose: "fuseblk" (Linux) is FUSE over a real block device
+// Not virtual, on purpose: "fuseblk" is FUSE over a real block device
 // (ntfs-3g, exfat-fuse: ordinary NTFS or exFAT drives and cards).
-// Windows: CODEX Platform does not exist there.
+// macOS only: CODEX Platform exists for no other system. On Linux, FUSE is
+// how the desktop opens network shares (GVfs: an SMB share opened from the
+// file manager), sshfs, rclone and phones: judging by the type there gave
+// nothing but false alarms, and an HDE volume is still known by its name.
 async function readMountTable() {
   if (process.platform === 'darwin') {
     const out = await tryExecFile('mount', [], 2000);
@@ -33,7 +36,8 @@ async function readMountTable() {
   }
   return [];
 }
-function isVirtualMountType(type) {
+function isVirtualMountType(type, platform) {
+  if ((platform || process.platform) !== 'darwin') return false;
   const t = String(type || '').toLowerCase();
   return /fuse/.test(t) && t !== 'fuseblk';
 }

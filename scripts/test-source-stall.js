@@ -400,11 +400,19 @@ const keepAlive = setInterval(() => {}, 1000);
       '/dev/sdc1 /media/noar/EOS_DIGITAL fuseblk rw,nosuid,nodev 0 0',
       'sshfs#noar@nas: /mnt/nas fuse.sshfs rw 0 0',
       'Codex /media/noar/A001_hde\\040x fuse rw 0 0',
+      'gvfsd-fuse /run/user/1000/gvfs fuse.gvfsd-fuse rw,nosuid,nodev,relatime,user_id=1000,group_id=1000 0 0',
     ].join('\n'));
     ok(!(await lin.isVirtualSource('/media/noar/NTFS_SSD')) && !(await lin.isVirtualSource('/media/noar/EOS_DIGITAL/DCIM')),
        'Linux: an NTFS or exFAT drive read through FUSE (fuseblk) is an ordinary disk, not virtual');
-    ok(await lin.isVirtualSource('/mnt/nas/x') && await lin.isVirtualSource('/media/noar/A001_hde x'),
-       'Linux: a FUSE volume served by a program is virtual (mount points with spaces read correctly)');
+    // CODEX Platform exists for macOS only. On Linux a FUSE mount is a share
+    // opened by the desktop (GVfs), sshfs, rclone, a phone: not a card served
+    // by Codex. An SMB share opened from the file manager was announced as a
+    // virtual volume, camera detection and card re-read switched off (2.15.0).
+    ok(!(await lin.isVirtualSource('/mnt/nas/x')) && !(await lin.isVirtualSource('/run/user/1000/gvfs/smb-share:server=nas,share=rushes/A001')),
+       'Linux: a share opened by the desktop (GVfs), or by sshfs, is not virtual');
+    ok(!(await lin.isVirtualSource('/media/noar/A001_hde x')), 'Linux: nothing is virtual by its mount type (an HDE volume is known by its name)');
+    const { isHdeSource } = require('../src/shared/sources');
+    ok(isHdeSource('/media/noar/A001_hde'), 'and the name still says HDE, on every system');
     const win = mk('win32', 'C:\\ on / (macfuse)', null);
     ok(!(await win.isVirtualSource('E:\\A001')), 'Windows: never (CODEX Platform does not exist there)');
     const broken = mk('darwin', '', null);
