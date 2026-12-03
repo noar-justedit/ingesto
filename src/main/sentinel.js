@@ -41,7 +41,22 @@ const fs            = require('fs');
 const path          = require('path');
 const { execFile }  = require('child_process');
 
+const { RESUME_FILE } = require('./copy-io');
+
 const SENTINEL_NAME = '.ingesto.json';
+// ingesto's own bookkeeping at the ROOT of a card, never footage: it is not
+// copied, not counted, and not listed as a new file. One rule for the copy
+// (engine.js, the scan of the card) and for the card's log (listAllFiles):
+//   - the tracking log and what derives from it (.unreadable backup, the
+//     .tmp of an interrupted write);
+//   - the write-protect probe (.ingesto_wtest_<ms>), unlinked right after it
+//     is created, but a yanked card or an antivirus lock can leave one;
+//   - the marker of a stopped ingest (resume.js), when the folder it left is
+//     itself ingested as a card.
+function isCardBookkeeping(name) {
+  return name === SENTINEL_NAME || name.startsWith(SENTINEL_NAME + '.')
+      || name.startsWith('.ingesto_wtest_') || name === RESUME_FILE;
+}
 
 // ──────────────────────────────────────────────────────────────────────────
 // Write-protect detection, WITHOUT writing anything.
@@ -138,13 +153,9 @@ function listAllFiles(root, currentVersion) {
       const name = ent.name;
       const full = path.join(dir, name);
       const rel  = relBase ? `${relBase}/${name}` : name;
-      // Skip sentinel + internal test files + Windows / macOS system folders
-      // The tracking log and anything derived from it (.unreadable backup, the
-      // .tmp of an interrupted write) are OUR bookkeeping, never footage. They
-      // must not show up as "new files" and must never be copied to a client
-      // destination.
-      if (rel === SENTINEL_NAME || rel.startsWith(SENTINEL_NAME + '.')) continue;
-      if (/^\.ingesto_wtest_/.test(name)) continue;
+      // Our own bookkeeping at the root of the card, then the folders
+      // Windows and macOS add.
+      if (!relBase && isCardBookkeeping(name)) continue;
       if (name === 'System Volume Information') continue;
       if (name === '$RECYCLE.BIN') continue;
       if (name === '.Spotlight-V100') continue;
@@ -385,4 +396,4 @@ async function appendIngest(root, destination, filesIngested, ingestoVersion, me
   }
 }
 
-module.exports = { inspectCard, appendIngest, listAllFiles, isWritable, readSentinel, sentinelIsDamaged, ingestUsable, SENTINEL_NAME };
+module.exports = { inspectCard, appendIngest, listAllFiles, isWritable, readSentinel, sentinelIsDamaged, ingestUsable, SENTINEL_NAME, isCardBookkeeping };

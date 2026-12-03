@@ -42,7 +42,7 @@ const ctx = vm.createContext({
   S: { dests: [{ path: '/D', name: 'D' }], sources: [{ path: '/card', name: 'A001' }],
        writeReport: false, reportHtml: false, reportCsv: true, reportJson: true, reportFull: false,
        counterWidth: 4 },
-  window: { ingesto: {
+  window: { IngestoShared: require('../src/shared/records'), ingesto: {
     reportRead:      async () => null,
     reportWrite:     async (p, html) => { written.push(['html', p, html]); return true; },
     reportWriteNamed: async (p, name, body) => { written.push([name, p, body]); return true; },
@@ -61,7 +61,7 @@ const ctx = vm.createContext({
 });
 vm.runInContext(extractFn(REND, 'reportErrEntry'), ctx);
 vm.runInContext(extractFn(REND, 'padCounter'), ctx);
-vm.runInContext(extractFn(REND, 'buildRunRecords') + '\n' + extractFn(REND, 'updateReports'), ctx);
+vm.runInContext(extractFn(REND, 'runCounterOf') + '\n' + extractFn(REND, 'buildRunRecords') + '\n' + extractFn(REND, 'updateReports'), ctx);
 
 const result = (over) => Object.assign({
   sourceName: 'A001', sourcePath: '/card', destPath: '/D/001_A001', relFolder: '001_A001',

@@ -3,7 +3,7 @@
 'use strict';
 
 const { ctl, pauseGate, resetPausedMs } = require('./run-control');
-const { FAILED_SUFFIX, OS_LITTER_DIRS, PART_SUFFIX, copyFanOut, fsyncFile, holdsForeignContent, probeCacheEviction, sweepPartFiles } = require('./copy-io');
+const { FAILED_SUFFIX, OS_LITTER_DIRS, PART_SUFFIX, copyFanOut, fsyncFile, holdsForeignContent, probeCacheEviction, stillBeingWritten, sweepPartFiles } = require('./copy-io');
 const { fmtBytes, freeName } = require('./util');
 const { countClips } = require('./clips');
 const { hashPro, newProHasher } = require('./hashing');
@@ -19,6 +19,8 @@ const fs = require('fs');
 const i18n = require('./lang');
 const nocache = require('./nocache');
 const path = require('path');
+const resumeRun = require('./resume');
+const { isCardBookkeeping } = require('./sentinel');
 
 // A folder name the destination's filesystem accepts (Windows device names are
 // refused on Windows only).
@@ -61,6 +63,7 @@ function makeResult(fields) {
   return Object.assign({
     success: false, canceled: false, scanIncomplete: false,
     refused: false, refusalCode: null, refusalData: null,
+    resumable: false, resumed: false, resumedFiles: 0,
     coldVerify: null, doubleReadCached: false, doubleReadSpeed: 0, cacheProbe: null,
     copySpeed: 0, recheckList: null, proAlgoUsed: null,
     sourceName: '', sourcePath: '', destPath: '', relFolder: '',
@@ -134,7 +137,16 @@ async function startRun(source, destinations, options, onProgress) {
   // The card's destination, level by level. Without a "/" in the template this
   // is a single segment: the card's folder, directly in the destination root.
   const tplNow     = new Date();   // ONE clock reading for this card
-  const folderSegs = options.fixedDestPath ? [] : buildFolderSegments(options.folderTemplate, source, tplNow);
+  // A resume goes back into the folder the stopped ingest was filling: its
+  // name is given, not built again (a template with the time in it would name
+  // another folder). Whether that folder may be resumed is decided once the
+  // card has been scanned (resumeOrRefuse). Never on a retry, never on an HDE
+  // volume, whose sizes are only known once read.
+  const resume = (!options.fixedDestPath && !hdeSource && source.resume && typeof source.resume.relFolder === 'string')
+    ? { relFolder: source.resume.relFolder } : null;
+  const folderSegs = options.fixedDestPath ? []
+    : resume ? resume.relFolder.replace(/\\/g, '/').split('/').filter(Boolean)
+    : buildFolderSegments(options.folderTemplate, source, tplNow);
   const relFolder  = folderSegs.join('/');
   const destNames  = destinations.map(d => d.name).filter(Boolean).join(' + ');
 
@@ -159,7 +171,7 @@ async function startRun(source, destinations, options, onProgress) {
     pausedAtCopyStart, pausedAtCopyEnd, pausedAtV1End, pausedAtV2End, copyPurgeFails,
     dblPurgeFails, copiedBytes, totalBytes, totalFiles, seenFiles, skippedAlready, sourceStalled,
     isPro, isSecure, proAlgo, cksumAlgo, hasher, hdeSource, proDouble, hdeSkippedReread, tplNow,
-    folderSegs, relFolder, destNames, abort,
+    folderSegs, relFolder, destNames, abort, resume,
     nothingToCopy: false,   // set by scanCard: the card holds nothing to copy
   };
 }
@@ -167,7 +179,7 @@ async function startRun(source, destinations, options, onProgress) {
 // The checks that refuse the ingest before anything is written. Returns the
 // refusal (one result per destination) or null.
 function refuseBeforeStart(run) {
-  const { source, destinations, options, tplNow, folderSegs, relFolder, abort } = run;
+  const { source, destinations, options, tplNow, folderSegs, relFolder, abort, resume } = run;
   // ── Pre-flight guards — refuse to start rather than write in the wrong place ──
   // Without these checks the ingest would run, report success, and either
   // overwrite existing footage or copy nothing at all.
@@ -186,7 +198,7 @@ function refuseBeforeStart(run) {
     // is then written INTO that folder, mixed together, tomorrow's over
     // today's. Without a "/" this is an empty name, refused by guard 1; the
     // "/" must not make it legal.
-    if (!cleanSegment(resolveTemplateVars(templateLeaf(options.folderTemplate), source, tplNow))) {
+    if (!resume && !cleanSegment(resolveTemplateVars(templateLeaf(options.folderTemplate), source, tplNow))) {
       return abort('PF-E2', 'The last level of the folder template, the card\'s own folder, resolved to nothing, so the card would be written into the subfolder it shares with every other card. Nothing was written.', { card: source.name, shared: folderSegs.join('/') });
     }
     // Every level is a folder name in its own right: "..", a separator or a
@@ -205,7 +217,7 @@ function refuseBeforeStart(run) {
     // collision check, the counter scan and the report would all describe
     // something other than the cards.
     const tplSegs = templateSegments(options.folderTemplate);
-    if (tplSegs.slice(0, -1).some(t => t.includes('{counter}'))) {
+    if (!resume && tplSegs.slice(0, -1).some(t => t.includes('{counter}'))) {
       return abort('PF-E5', 'The counter is in a subfolder level of the template. It must be part of the card\'s own folder, the last level, after the final "/". Nothing was written.', { card: source.name });
     }
   }
@@ -262,7 +274,9 @@ function refuseBeforeStart(run) {
   //    ingesto never writes into an existing card folder. The one thing it
   //    tolerates there is its own residue from an interrupted run
   //    (*.ingesto-part), which the sweep below removes.
-  if (!options.fixedDestPath) {
+  //    A resume is the exception, and it is decided after the scan, against
+  //    the card itself (resumeOrRefuse).
+  if (!options.fixedDestPath && !resume) {
     for (const d of destinations) {
       const cardDir = path.join(d.path, ...folderSegs);
       let lst = null; try { lst = fs.lstatSync(cardDir); } catch (_) {}
@@ -273,6 +287,52 @@ function refuseBeforeStart(run) {
     }
   }
   return null;
+}
+
+// A resume: is every folder that is already there the one a stopped ingest of
+// THIS card left (resume.js)? Asked of the card as it was just scanned.
+// Returns { ok:true } with, on each destination, the files it already holds
+// whole (r._have) and what the resume clears first (r._clear), or
+// { ok:false, why, reason, file, dest, absPath }.
+const RESUME_REFUSED = {
+  'not-a-folder': 'It is not a folder.',
+  'no-marker':    'It was not left by an ingest that was stopped.',
+  'other-card':   'The card is not the one this folder was started from, or its files have changed since.',
+  'foreign':      'It holds something that does not come from this card.',
+  'size':         'It holds a file whose size is not the one on the card.',
+  'busy':         'A file in it is still being written, by another program or another computer.',
+  'unreadable':   'Part of it could not be read.',
+  'nothing':      'No destination holds this folder.',
+};
+async function resumeVerdict(run) {
+  const { R, allFiles } = run;
+  const no = (r, why, file) => ({ ok: false, why, reason: RESUME_REFUSED[why] || why, file: file || '',
+                                  dest: r.name || r.destPath, absPath: r.destPath });
+  let found = 0;
+  for (const r of R) {
+    const plan = resumeRun.planResume(r.destPath, allFiles);
+    if (!plan.exists) { r._have = new Set(); r._clear = []; continue; }
+    if (!plan.ok) return no(r, plan.why, plan.file);
+    found++; r._have = plan.have; r._clear = plan.clear;
+  }
+  // Nowhere to go back into: this would be an ordinary ingest under a name
+  // nothing checked, recorded as a resume.
+  if (!found) return no(R[0], 'nothing');
+  // What the resume removes first must not be a copy someone is making now.
+  const growing = await stillBeingWritten(R.flatMap(r => r._clear || []));
+  if (growing) {
+    const r = R.find(x => (x._clear || []).includes(growing));
+    return no(r, 'busy', path.relative(r.destPath, growing).split(path.sep).join('/'));
+  }
+  return { ok: true };
+}
+async function resumeOrRefuse(run) {
+  const { source, resume, relFolder, abort } = run;
+  if (!resume) return null;
+  const v = await resumeVerdict(run);
+  if (v.ok) return null;
+  return abort('PF-E12', `The folder "${relFolder}" on destination "${v.dest}" cannot be resumed. ${v.reason}${v.file ? ` (${v.file})` : ''} Nothing was written.`,
+    { card: source.name, dest: v.dest, folder: relFolder, absPath: v.absPath, why: v.why, reason: v.reason, file: v.file });
 }
 
 // run.R: one entry per destination, filled by every phase that follows.
@@ -330,7 +390,6 @@ async function scanCard(run) {
   // without them an NTFS drive used as a source could never finish green.
   const SKIP = new Set(['.DS_Store', ...OS_LITTER_DIRS]);
   const skipKeys = new Set(options.skipKeys || []);
-  const SENTINEL_FILENAME = '.ingesto.json';
   // Anything we cannot even READ on the card is an error, never a silent skip:
   // otherwise a dying CFexpress that throws EIO on one folder would produce a
   // green "100 %, 0 error" ingest with a whole subtree missing.
@@ -360,13 +419,9 @@ async function scanCard(run) {
     for (const e of entries) {
       if (run.sourceStalled) return;
       if (SKIP.has(e.name) || isAppleDouble(e)) continue;
-      // Same rule as sentinel.listAllFiles: skip the tracking log AND its
-      // siblings (.unreadable / .tmp), so card bookkeeping is never ingested.
-      if ((e.name === SENTINEL_FILENAME || e.name.startsWith(SENTINEL_FILENAME + '.')) && dir === source.path) continue;
-      // The write-protect probe (.ingesto_wtest_<ms>) is unlinked right after
-      // it is created; one left behind by a yanked card or an antivirus lock
-      // would otherwise be copied, counted and "verified" as footage.
-      if (e.name.startsWith('.ingesto_wtest_') && dir === source.path) continue;
+      // ingesto's own bookkeeping at the root of the card is never ingested
+      // (sentinel.js, isCardBookkeeping).
+      if (dir === source.path && isCardBookkeeping(e.name)) continue;
       const full = path.join(dir, e.name);
       try {
         if (e.isDirectory()) { allDirs.push(full); await scan(full); }
@@ -520,6 +575,9 @@ async function scanCard(run) {
 // Creates the card's folder and its tree on every destination.
 async function prepareDestinations(run) {
   const { source, options, R, onlyRel, FF, ffReorg, allDirs, skippedRels } = run;
+  // Not a retry (the folder is a finished ingest), not an HDE volume (its
+  // sizes are only known once read), not a partial copy ("copy new files only").
+  run.leavesMarker = !options.fixedDestPath && !onlyRel && !run.hdeSource && run.skippedAlready === 0;
   // ── Destination roots, folder tree, note file ───────────────────────────
   for (const r of R) {
     try { fs.mkdirSync(r.destPath, {recursive:true}); }
@@ -536,8 +594,21 @@ async function prepareDestinations(run) {
     // later ingested as a card), the sweep would delete it a moment after the
     // skip decision, and the run would end green over a folder it had just
     // emptied.
-    if (r.active && !options.fixedDestPath)
+    //
+    // A resume clears exactly what its plan named (resume.js), never by a
+    // pattern: the card may hold a file called "X.ingesto-part", which is then
+    // a file like any other, already there, and not to be removed.
+    if (r.active && run.resume) { for (const p of r._clear) { try { safeUnlink(p); } catch (_) {} } }
+    else if (r.active && !options.fixedDestPath)
       sweepPartFiles(r.destPath, new Set(skippedRels.map(rel => path.join(r.destPath, rel))));
+    // From here on the folder says what it is: an ingest of this card, in
+    // progress. Taken away at the end of a run that was not stopped
+    // (performCopyMulti). An ingest that cannot be resumed (see leavesMarker)
+    // leaves none, and takes away one it finds (the folder held nothing else,
+    // or guard 5 would have refused it). A retry does not touch it: it only
+    // redoes some files, and cannot say the folder is complete.
+    if (r.active && run.leavesMarker) r._marked = resumeRun.writeMarker(r.destPath, source.name, run.allFiles);
+    else if (r.active && !options.fixedDestPath) resumeRun.removeMarker(r.destPath);
   }
   // Full source tree is pre-created only when copying everything, or when the
   // filter is on WITH "Copy empty folders". Filter without that option: folders
@@ -572,6 +643,10 @@ async function copyCard(run) {
     FF, ffReorg, allFiles, speedPush, avgSpd } = run;
   // ── PHASE 1 — read once, write to every destination (green bar) ─────────
   run.tCopyStart = Date.now(); run.pausedAtCopyStart = ctl.pausedMs;
+  // A resume, said to the window: how many files of the card every
+  // destination already holds whole, so that a bar starting again from the
+  // first file is not read as an ingest starting over.
+  const resumedFiles = run.resume ? allFiles.filter(f => R.every(r => r._have && r._have.has(f.destRel))).length : 0;
   { let lastB=0, lastT=Date.now(), lastEmit=0;
     // Every file not yet copied, once the card has gone silent: each one is
     // reported (the retry needs the list), none of them is asked for.
@@ -591,11 +666,26 @@ async function copyCard(run) {
       if (!act.length) break;
       if (run.sourceStalled) { failRemaining(i, act); break; }
       const file=allFiles[i], rel=file.rel;
-      const destFilesAbs = act.map(r => path.join(r.destPath, file.destRel));
+      // A resume: the destinations that already hold this file whole (`have`)
+      // are not written again; the others (`need`) get it as usual. The card
+      // is read once either way in SECURE and PRO, so the copy already there
+      // is checked against the card like one just written.
+      const have = run.resume ? act.filter(r => r._have.has(file.destRel)) : [];
+      const need = have.length ? act.filter(r => !have.includes(r)) : act;
+      const destFilesAbs = need.map(r => path.join(r.destPath, file.destRel));
       // Write under a temporary name; promote to the final name only once the
       // file is complete (and fsynced, in SECURE/PRO).
       const destTmpAbs   = destFilesAbs.map(p => p + PART_SUFFIX);
-      act.forEach((r, k) => r._tmps.add(destTmpAbs[k]));   // what a post-copy clean-up may touch
+      need.forEach((r, k) => r._tmps.add(destTmpAbs[k]));   // what a post-copy clean-up may touch
+      const keepHave = (srcHash, st) => { for (const r of have) {
+        const df = path.join(r.destPath, file.destRel);
+        if (st) { try { fs.chmodSync(df, st.mode); fs.utimesSync(df, st.atime, st.mtime); } catch (_) {} }
+        r.copiedFiles++; r._resumedFiles = (r._resumedFiles || 0) + 1;
+        r.copied.push({ rel, destRel:file.destRel, src:file.src, dest:df, size:file.size, mtimeMs:file.mtimeMs, srcHash, resumed:true });
+      } };
+      // Already whole on every destination: in SECURE and PRO it is only read
+      // from the card, for the check.
+      const alreadyCopied = have.length > 0 && need.length === 0;
       let fileBytes = 0;                                   // read from the CARD for this file
       // One message per 8 MB chunk, unthrottled, would be a full repaint of
       // the transfer view per chunk: on a card of small files, one file = one
@@ -620,13 +710,21 @@ async function copyCard(run) {
           copiedBytes: run.copiedBytes, totalBytes: run.totalBytes,
           progress: hdeSource ? (run.totalFiles>0 ? Math.min(1, i/run.totalFiles) : 0) : (run.totalBytes>0?Math.min(1,run.copiedBytes/run.totalBytes):0),
           speed:sp, eta: hdeSource ? 0 : (sp>0?Math.max(0,(run.totalBytes-run.copiedBytes)/sp):0),
-          errors:R.reduce((a,r)=>a+r.errors,0) });
+          errors:R.reduce((a,r)=>a+r.errors,0),
+          resumed: !!run.resume, resumedFiles, alreadyCopied });
       };
       try {
         // On-demand parent dir: retry runs (onlyRel), filtered copies without
         // "Copy empty folders", and reorganize (/VIDEO etc.) all skip the
         // upfront tree creation, so make sure each file's parent exists.
         if (onlyRel || ffReorg || options.destRelOverride || (FF && !FF.copyEmpty)) for (const df of destFilesAbs) { try { fs.mkdirSync(path.dirname(df),{recursive:true}); } catch(_){} }
+        // A resume, every destination already holds the file, and the mode
+        // takes no fingerprint (FAST, SIZE CHECK): there is nothing to write
+        // and nothing to read. SIZE CHECK compares the sizes afterwards, as
+        // for any file.
+        // The bytes are counted as done without passing for a speed: nothing
+        // was read.
+        if (!need.length && !hasher) { const sz = Number(file.size) || 0; lastB += sz; onB(sz, true); keepHave(null, null); continue; }
         // SECURE/PRO: evict this source file from the OS cache before reading
         // it, so the copy reads what the card delivers NOW — not what a
         // previous ingest of the same card left sitting in RAM (observed on
@@ -644,7 +742,7 @@ async function copyCard(run) {
           try { purged = nocache.purgeFileCache(file.src); } catch(_) {}
           if (!purged) run.copyPurgeFails++;
         }
-        const { digest, failed } = await copyFanOut(file.src, destTmpAbs, onB, hasher, SOURCE_STALL_MS);
+        const { digest, failed, complete } = await copyFanOut(file.src, destTmpAbs, onB, hasher, SOURCE_STALL_MS);
         onB(0, true);   // the end of a file always shows, whatever the throttle
         const srcHash = digest == null ? null : String(digest);
         let st=null;
@@ -671,7 +769,7 @@ async function copyCard(run) {
         // error (ENOSPC, EIO, the drive unplugged) and tell the operator to
         // throw away a healthy card and reader. When that happens the destination
         // error below is the whole story, and this check says nothing.
-        const readWasCutShort = failed.every(Boolean);
+        const readWasCutShort = !complete && !ctl.cancelCopy;
         // NOT guarded by `st`. The byte count needs nothing from the card, and
         // the card failing to answer a stat is itself a reason to distrust
         // what was just read: otherwise a short read plus a card that vanished
@@ -711,8 +809,28 @@ async function copyCard(run) {
             continue;
           }
         }
-        for (let k=0; k<act.length; k++) {
-          const r = act[k], df = destFilesAbs[k], tmp = destTmpAbs[k], err = failed[k];
+        // The copies already there (a resume). Without a fingerprint to take
+        // (FAST, SIZE CHECK) they are kept as they are. With one, they are
+        // kept only against a card read to its end. When every destination
+        // that needed the file failed, the read stopped half way: the card is
+        // read again for them alone, or they would leave this run neither
+        // checked nor reported. A Cancel leaves them for the next resume.
+        if (have.length) {
+          if (!hasher || complete) keepHave(srcHash, st);
+          else if (!ctl.cancelCopy) {
+            let got = 0;
+            const again = await copyFanOut(file.src, [], (b) => { got += b; }, hasher, SOURCE_STALL_MS);
+            if (again.complete && got === (Number(file.size) || 0)) keepHave(String(again.digest), st);
+            else if (!ctl.cancelCopy) for (const r of have) {
+              r.errors++;
+              r.errorList.push({ file: rel, phase: 'copy', origin: 'source',
+                error: 'this file could not be read again on the card to check the copy already on the drive' });
+              r.failedFiles.push(rel); r.failedMap[rel] = file.destRel;
+            }
+          }
+        }
+        for (let k=0; k<need.length; k++) {
+          const r = need[k], df = destFilesAbs[k], tmp = destTmpAbs[k], err = failed[k];
           if (err) {
             // Drop the partial write. It never carried the final name, so there
             // is nothing on the destination that could pass for a good file.
@@ -1220,9 +1338,16 @@ function buildResults(run) {
   const { source, options, t0, isPro, isSecure, proAlgo, proDouble, R, scanErrors } = run;
   return R.map(r => makeResult({
     // Copying zero files out of a non-empty card is a failure, not a success.
+    // Every file the run took is accounted for on this destination: a file
+    // that left the copy with neither a copy nor an error is not a success.
     success: !ctl.cancelCopy && !r.errors && !scanErrors.length
-             && !(run.totalFiles > 0 && r.copiedFiles === 0),
+             && r.copiedFiles === run.totalFiles,
     canceled: ctl.cancelCopy,
+    // Stopped, and its folder carries the marker: the window may offer to
+    // resume. `resumed`: this run was itself a resume; resumedFiles are the
+    // files it found whole on this destination and did not write again.
+    resumable: ctl.cancelCopy && !!r._marked && resumeRun.planResume(r.destPath, run.allFiles).ok === true,
+    resumed: !!run.resume, resumedFiles: r._resumedFiles || 0,
     scanIncomplete: scanErrors.length > 0,
     // True when read-back verification actually bypassed the OS cache (macOS).
     // When false in SECURE/PRO, the UI suggests a later cold Verify.
@@ -1302,12 +1427,31 @@ async function performCopyMulti(source, destinations, options, onProgress) {
   // the run stops here and writes nothing, not even the card's folder. An
   // empty folder would take a counter value and read as an ingested card.
   if (run.nothingToCopy) return buildResults(run);
+  const noResume = await resumeOrRefuse(run);
+  if (noResume) return noResume;
   await prepareDestinations(run);
   await copyCard(run);
   finishCopy(run);
   dropUnpromotedTemps(run);
   await verifyDestinations(run);
+  // The run went to its end: the folder is no longer an ingest in progress.
+  // Stopped, it keeps its marker, and that is what allows a resume.
+  if (!ctl.cancelCopy) for (const r of run.R) if (r._marked) resumeRun.removeMarker(r.destPath);
   return buildResults(run);
 }
 
-module.exports = { groupByDevice, emptyRunReason, performCopyMulti };
+// Could this card be resumed in the folder `source.resume.relFolder` of these
+// destinations? The question a resume asks before it starts, asked alone:
+// the card is scanned, nothing is written. { ok } or { ok:false, why, reason,
+// file, dest }.
+async function probeResume(source, destinations, options) {
+  const run = await startRun(source, destinations, options, () => {});
+  if (!run.resume) return { ok: false, why: 'nothing', reason: RESUME_REFUSED.nothing, file: '', dest: '' };
+  if (refuseBeforeStart(run)) return { ok: false, why: 'refused', reason: '', file: '', dest: '' };
+  initDestinationResults(run);
+  if (await scanCard(run) || run.nothingToCopy || run.scanErrors.length) return { ok: false, why: 'unreadable', reason: RESUME_REFUSED.unreadable, file: '', dest: '' };
+  const v = await resumeVerdict(run);
+  return v.ok ? { ok: true } : { ok: false, why: v.why, reason: v.reason, file: v.file, dest: v.dest, absPath: v.absPath };
+}
+
+module.exports = { groupByDevice, emptyRunReason, performCopyMulti, probeResume, RESUME_REFUSED };

@@ -280,6 +280,17 @@ list, the destinations, the folder template, the counter, the copy mode — is
 locked for the length of the run, and the values are captured when you press
 Start, so nothing touched afterwards can reach a copy already in flight.
 
+**Cancel** asks before it stops anything, and opens on *Keep copying*: a key
+pressed by mistake (to wake the display, for instance) never stops an ingest.
+
+A stopped ingest can be **resumed**: the end-of-ingest window offers it, and
+so does the next Start of that card, even after ingesto was closed or the
+power was cut. ingesto goes back into the folder only when it can prove it was
+filling it with that very card. What was already written is not written
+again; in SECURE and PRO it is read back and compared with the card like every
+other file, so a resumed ingest proves what a full one proves. In FAST and
+SIZE CHECK it is accepted on its size, as those modes accept any copy.
+
 If files fail, a **re-copy** button redoes only those files, and shows the same
 queue while it does it.
 
@@ -469,6 +480,7 @@ ingesto/
 │   │   ├── camera-detect.js   — Camera brand/model detection from card structure
 │   │   ├── clips.js           — How many clips a list of files holds
 │   │   ├── local-history.js   — The ingest history kept on this computer
+│   │   ├── resume.js          — Resuming a stopped ingest: the marker, and what may be resumed
 │   │   ├── sentinel.js        — Card tracking (.ingesto.json), off by default
 │   │   ├── nocache.js         — Uncached read-back verification (macOS/Windows/Linux)
 │   │   ├── lang.js            — Texts of the main process in the chosen language

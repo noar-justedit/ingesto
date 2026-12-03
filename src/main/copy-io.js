@@ -27,6 +27,12 @@ const PART_SUFFIX = '.ingesto-part';
 // rather than deleted: the operator may want to look at it, and "Re-copy failed
 // files" recopies from the source anyway.
 const FAILED_SUFFIX = '.ingesto-failed';
+// The marker an ingest leaves at the root of the card's folder while it runs,
+// and takes away when it ends without being stopped (see resume.js).
+const RESUME_FILE = '.ingesto-resume.json';
+// A sidecar or a report being written (writeFileAtomic, manifests.js). NOT
+// PART_SUFFIX: that one means "an interrupted media copy".
+const ATOMIC_TMP_SUFFIX = '.ingesto-tmp';
 // Push a file's data out of the OS write cache down to the medium.
 //
 // What this DOES guarantee: the bytes have been handed to the device, so a
@@ -126,23 +132,63 @@ function isOsLitterFile(name) {
   return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini' ||
          name.startsWith('._');
 }
-function holdsForeignContent(dir) {
+// What a FILE found in a card's folder is, by its name. One answer for every
+// question asked of such a folder: may a new ingest use it
+// (holdsForeignContent), may a stopped ingest be resumed in it and what does
+// the resume clear first (resume.js).
+//   'litter'  the system put it there
+//   'marker'  the marker of an ingest in progress, at the root of the folder only
+//   'part'    a media file half written
+//   'failed'  a copy set aside after it failed verification (freeName adds -2, -3...)
+//   'temp'    a sidecar half written
+//   'file'    anything else: footage, a sidecar, someone's document
+// A card may itself hold a file with one of these names: who asks must look
+// at the card's own files first.
+function cardFolderFileKind(name, atRoot) {
+  if (isOsLitterFile(name)) return 'litter';
+  if (atRoot && name === RESUME_FILE) return 'marker';
+  if (name.endsWith(PART_SUFFIX)) return 'part';
+  if (name.endsWith(FAILED_SUFFIX) || /\.ingesto-failed-\d+$/.test(name)) return 'failed';
+  if (name.endsWith(ATOMIC_TMP_SUFFIX)) return 'temp';
+  return 'file';
+}
+// A half-written file that changed less than two minutes ago is a copy
+// happening right now, on another machine sharing this drive.
+function isBeingWritten(abs) {
+  try { return Date.now() - fs.statSync(abs).mtimeMs < RESIDUE_FRESH_MS; } catch (_) { return true; }
+}
+// Is one of these half-written files still being written? Each is looked at
+// twice, SETTLE_MS apart: a file nobody writes any more keeps its size and its
+// date. Used by a resume, which knows the folder was left by a stopped ingest:
+// after a crash or a power cut nothing writes there any more, and the resume
+// must not wait two minutes for the files to age (isBeingWritten).
+// Returns the first file that changed, or null.
+const SETTLE_MS = 2000;
+async function stillBeingWritten(paths, ms = SETTLE_MS) {
+  if (!paths.length) return null;
+  const look = (p) => { try { const s = fs.statSync(p); return s.size + ':' + s.mtimeMs; } catch (_) { return 'gone'; } };
+  const before = paths.map(look);
+  await new Promise(r => setTimeout(r, ms));
+  const i = paths.findIndex((p, k) => look(p) !== before[k]);
+  return i < 0 ? null : paths[i];
+}
+function holdsForeignContent(dir, below) {
   let entries;
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return true; }
   for (const e of entries) {
     // Directories first, and by an explicit list: never by a name pattern.
     if (e.isDirectory()) {
       if (OS_LITTER_DIRS.has(e.name)) continue;
-      if (holdsForeignContent(path.join(dir, e.name))) return true;
+      if (holdsForeignContent(path.join(dir, e.name), true)) return true;
       continue;
     }
-    if (isOsLitterFile(e.name)) continue;
-    if (e.isFile() && e.name.endsWith(PART_SUFFIX)) {
-      let st = null; try { st = fs.statSync(path.join(dir, e.name)); } catch (_) { return true; }
-      if (Date.now() - st.mtimeMs < RESIDUE_FRESH_MS) return true;   // being written NOW
-      continue;
-    }
-    return true;   // a file, a symlink, anything else
+    if (!e.isFile()) return true;   // a symlink, anything else
+    const kind = cardFolderFileKind(e.name, !below);
+    // The system's litter, and the marker of an ingest stopped before its
+    // first file: nothing to protect.
+    if (kind === 'litter' || kind === 'marker') continue;
+    if (kind === 'part' && !isBeingWritten(path.join(dir, e.name))) continue;
+    return true;
   }
   return false;
 }
@@ -250,7 +296,10 @@ function probeCacheEviction(file) {
 // Read src once; write simultaneously to every path in destFiles.
 // Per-destination failures don't stop the others. Resolves with
 // { digest, failed } where failed[i] is the Error for destination i (or null),
-// and digest is the source fingerprint when a hasher is provided.
+// and digest is the source fingerprint when a hasher is provided. `complete`
+// says the source was read to its end: false when Cancel, or the failure of
+// every destination, stopped the read (the digest is then of a part only).
+// With no destination at all it reads and fingerprints the source.
 // Rejects only when the SOURCE read itself fails (which affects every dest).
 function copyFanOut(src, destFiles, onBytes, hasher, stallMs) {
   return new Promise((resolve, reject) => {
@@ -276,6 +325,7 @@ function copyFanOut(src, destFiles, onBytes, hasher, stallMs) {
     const state = new Array(N).fill('open');   // open | done | failed
     const failed = new Array(N).fill(null);
     let pendingFinish = N, readEnded = false, settled = false;
+    let complete = false;   // the read of the source reached its end (not stopped, not cancelled)
 
     const maybeSettle = () => {
       if (settled || !readEnded || pendingFinish > 0) return;
@@ -286,7 +336,7 @@ function copyFanOut(src, destFiles, onBytes, hasher, stallMs) {
       let dg = null;
       try { dg = hasher ? hasher.digest() : null; }
       catch (e) { reject(e instanceof Error ? e : new Error('hash digest failed')); return; }
-      resolve({ digest: dg, failed });
+      resolve({ digest: dg, failed, complete });
     };
     const failDest = (i, err) => {
       if (state[i] !== 'open') return;
@@ -415,7 +465,7 @@ function copyFanOut(src, destFiles, onBytes, hasher, stallMs) {
       }
     });
     rs.on('end', () => {
-      readEnded = true;
+      readEnded = true; complete = true;
       for (let i = 0; i < N; i++) { if (state[i] === 'open') wss[i].end(); }
       maybeSettle();
     });
@@ -434,4 +484,4 @@ function copyFanOut(src, destFiles, onBytes, hasher, stallMs) {
   });
 }
 
-module.exports = { PART_SUFFIX, FAILED_SUFFIX, FSYNC_UNSUPPORTED, FSYNC_BUSY, resetFsyncBusyState, fsyncFile, RESIDUE_FRESH_MS, OS_LITTER_DIRS, isOsLitterFile, holdsForeignContent, sweepPartFiles, PROBE_BYTES, probeCacheEviction, copyFanOut };
+module.exports = { PART_SUFFIX, FAILED_SUFFIX, RESUME_FILE, ATOMIC_TMP_SUFFIX, cardFolderFileKind, isBeingWritten, stillBeingWritten, SETTLE_MS, FSYNC_UNSUPPORTED, FSYNC_BUSY, resetFsyncBusyState, fsyncFile, RESIDUE_FRESH_MS, OS_LITTER_DIRS, isOsLitterFile, holdsForeignContent, sweepPartFiles, PROBE_BYTES, probeCacheEviction, copyFanOut };

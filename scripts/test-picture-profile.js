@@ -335,7 +335,8 @@ console.log('\nthe frozen list and the engine payload describe the SAME card');
   vm.runInContext(extractFn(REND, 'profileOf', 'index.html'), box);
   vm.runInContext(extractFn(REND, 'padCounter', 'index.html'), box);
   box.COUNTER_WIDTHS = [2, 3, 4];
-  box.S = { counter: 7, counterWidth: 3, run: { base: 7, counterWidth: 3 } };
+  box.S = { counter: 7, counterWidth: 3, run: { base: 7, counters: [7], counterWidth: 3 } };
+  box.resume = new Map();
   vm.runInContext(`var frozenOf = (x, globalOp, globalCam, globalPP) => ${frozenExpr};`, box);
   vm.runInContext(`var engineOf = (s, i, globalOp, globalCam, globalPP) => ${engineExpr};`, box);
 

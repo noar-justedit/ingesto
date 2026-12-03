@@ -184,11 +184,21 @@ function renderKioskSource(){
   el.innerHTML=`<div class="k-loaded"><svg class="kl-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v6h10V4"/></svg><div class="kl-main"><div class="kl-name">${esc(s.name)}</div><div class="kl-meta">selected</div></div>${cam}<button class="kl-x">✕</button></div>`;
   el.querySelector('.kl-x').onclick = function(){ kioskRemoveSource(); };
 }
+// The progress screen or the result screen is on: the form under it is not
+// what the operator is looking at.
+function kioskScreenUp(){
+  return ['kiosk-run-ov','kiosk-result-ov'].some(id => { const el=document.getElementById(id); return !!el && el.classList.contains('on'); });
+}
 function kioskUpdateStart(){
   const b=document.getElementById('k-start'); if(!b) return;
   b.disabled = !(S.sources.length>0 && document.getElementById('k-op').value.trim().length>0);
 }
 async function kioskStart(){
+  // Start keeps the keyboard once clicked, and stays under the progress and
+  // result screens: a key pressed there (to wake the display) must not start
+  // the card a second time.
+  { const b=document.getElementById('k-start'); if(b && b.blur) b.blur(); }
+  if(S.copying || S._starting || kioskScreenUp()) return;
   // Nothing is threatened here, and the shooter in a kiosk cannot fix it. The
   // message says who can, instead of raising the alarm reserved for rushes.
   if(!S.dests.length){

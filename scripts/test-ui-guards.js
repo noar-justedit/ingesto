@@ -910,6 +910,28 @@ console.log('\na button says what happens when it is clicked (2.12.2)');
   ok(native.filter(t => t === 'Cancel').length === native.length / 2, 'each one backs out with Cancel');
 }
 
+console.log('\na folder dropped from the file manager goes to the column it was dropped on');
+{
+  // Reported on 2.16.0: a folder dropped on the right part of the Source
+  // column was added as a destination. The zone was decided by a fixed
+  // position (264 px) while the Source column is wider than that.
+  // The columns as the window lays them out at 1200, 1500 and 1920 px.
+  const layouts = [{ w: 1200, src: [12, 318], center: [330, 850], dst: [862, 1188] },
+                   { w: 1500, src: [12, 344], center: [356, 1124], dst: [1136, 1488] },
+                   { w: 1920, src: [16, 388], center: [402, 1498], dst: [1512, 1904] }];
+  for (const L of layouts) {
+    const added = [];
+    const ctx = vm.createContext({ _lastMouseX: 0, cardNameForPath: (p) => p,
+      window: { innerWidth: L.w, ingesto: { resolvePath: async (p) => ({ path: p, name: p }) } },
+      document: { getElementById: (id) => id === 'center' ? { getBoundingClientRect: () => ({ left: L.center[0], right: L.center[1], width: L.center[1] - L.center[0] }) } : null },
+      addToZone: (z) => added.push(z) });
+    vm.runInContext(extractFn(REND, 'onFinderDrop') + '\n' + extractFn(REND, 'zoneAtX'), ctx);
+    const xs = [L.src[0] + 2, (L.src[0] + L.src[1]) / 2, L.src[1] - 2, L.dst[0] + 2, L.dst[1] - 2];
+    for (const x of xs) await ctx.onFinderDrop('/Volumes/X', x);
+    ok(added.join() === 'src,src,src,dst,dst', `${L.w} px: dropped anywhere on Source it is a source, on Destination a destination (${added.join()})`);
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
 })();

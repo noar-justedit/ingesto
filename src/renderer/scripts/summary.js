@@ -423,11 +423,27 @@ function showSummary(R, opt){
     reBtn.textContent   = `↻ Re-copy ${nFailed} file${nFailed>1?'s':''}`;
   }
 
+  // A stopped ingest the engine says can be resumed: Resume, from this window.
+  // Worked out here, while the run is still known: the counter the stopped
+  // card had, and the cards the run completed before it.
+  // Only when every other card of the run is complete: with a card that
+  // failed or was refused, this window has more than one thing to settle, and
+  // the stopped ingest is offered again at the next Start (askResume).
+  { const stopped = (canceled && S.run && Array.isArray(S.run.counters)) ? R.find(r=>r.canceled && r.resumable) : null;
+    const others = stopped ? [...new Set(R.map(r=>r.sourcePath))].filter(p=>p!==stopped.sourcePath) : [];
+    const complete = others.every(p=>R.filter(r=>r.sourcePath===p).every(r=>r.success===true));
+    const i = stopped ? S.run.sources.findIndex(s=>s.path===stopped.sourcePath) : -1;
+    S._resumeFrom = (stopped && complete && i>=0)
+      ? { sourcePath: stopped.sourcePath, relFolder: stopped.relFolder, counter: S.run.counters[i], completed: others } : null;
+    const rs=document.getElementById('sum-resume');
+    if(rs) rs.style.display = S._resumeFrom ? '' : 'none'; }
+
   setupEjectButtons(R, G, { ok });
   document.getElementById('sum-ov').classList.add('open');
 }
 function closeSummary(){
   document.getElementById('sum-ov').classList.remove('open');
+  S._resumeFrom=null;   // the offer goes with its window; Start makes it again
   // Clear sources after a completed ingest so the next card starts fresh
   if(S._clearSrcOnClose){ S._clearSrcOnClose=false; clearSources(); }
 }
@@ -490,6 +506,7 @@ async function recopyFailed(){
         copyMs:0, verify1Ms:0, verify2Ms:0, duration:0 });
     }
   }
+  dismissStopAsk();   // the retry ended while "Stop this ingest?" was on screen
   S.copying=false;
   try{ window.ingesto.setPowerBlock(false); }catch(_){}
   setIngestLock(false);

@@ -134,7 +134,7 @@ console.log('\nthe nine engine refusals all produce a window, and it acts');
     removeFromZone(){}, revealPath(){},
   });
   vm.runInContext([extractFn(REND, 'showEngineRefusal'),
-                   extractFn(REND, 'showOneEngineRefusal')].join('\n'), ctx2);
+                   extractFn(REND, 'resumeRefusedSpec'), extractFn(REND, 'showOneEngineRefusal')].join('\n'), ctx2);
   const CODES = ['PF-E1','PF-E2','PF-E3','PF-E4','PF-E5','PF-E6','PF-E7','PF-E8','PF-E9'];
   for (const code of CODES) {
     shown.length = 0;

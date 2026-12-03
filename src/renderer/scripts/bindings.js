@@ -98,6 +98,7 @@ on('[data-js="import-presets"]', 'click', function (event) { importPresets(); })
 on('#pause-btn', 'click', function (event) { onPauseBtn(); });
 on('#start-btn', 'click', function (event) { onStartBtn(); });
 on('#sum-recopy', 'click', function (event) { recopyFailed(); });
+on('#sum-resume', 'click', function (event) { resumeStopped(); });
 on('#sum-close', 'click', function (event) { closeSummary(); });
 on('[data-js="sno-cancel"]', 'click', function (event) { snoCancel(); });
 on('[data-js="sno-confirm"]', 'click', function (event) { snoConfirm(); });
@@ -136,7 +137,7 @@ on('[data-js="kiosk-pin-cancel"]', 'click', function (event) { kioskPinCancel();
 on('[data-js="kiosk-pin-key-0"]', 'click', function (event) { kioskPinKey('0'); });
 on('[data-js="kiosk-pin-del"]', 'click', function (event) { kioskPinDel(); });
 on('#kr-btn', 'click', function (event) { kioskReset(); });
-on('#krun-cancel', 'click', function (event) { kioskCancelCopy(); });
+on('#krun-cancel', 'click', function (event) { if(this.blur) this.blur(); askStopIngest(kioskCancelCopy); });
 on('[data-js="cancel-verify-folder"]', 'click', function (event) { cancelVerifyFolder(); });
 on('[data-js="close-verify-result"]', 'click', function (event) { closeVerifyResult(); });
 on('#settings-ov', 'click', function (event) { if(event.target===this)closeSettings(); });

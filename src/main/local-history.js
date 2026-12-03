@@ -11,12 +11,14 @@
 //   rec    the record of the card, exactly as the report holds it
 //   dests  [{ name, path }]: where the card was written
 // Entries are kept oldest first. Nothing is ever removed from it except by
-// the person (Delete history) or by the purge they switched on.
+// the person (Delete history), by the purge they switched on, and the entry
+// of a stopped ingest when that ingest is resumed: the resume replaces it.
 'use strict';
 const fs   = require('fs');
 const path = require('path');
 const { writeFileAtomic } = require('./manifests');
 const { safeRename } = require('./source-lock');
+const { isStoppedRecordOf } = require('../shared/records');
 
 const FILE_NAME = 'ingesto-history.json';
 // A history file is read whole. Past this size it is not one this version
@@ -73,7 +75,12 @@ function writeEntries(userData, entries) {
 function append(userData, incoming) {
   const add = (Array.isArray(incoming) ? incoming : []).map(cleanEntry).filter(Boolean);
   if (!add.length) return true;
-  return writeEntries(userData, readEntries(userData).concat(add));
+  // A resumed ingest takes the place of the stop it resumes (shared/records.js),
+  // on a drive they share: the same card name and folder stopped on other
+  // drives, another day, is another ingest, and its line stays.
+  const shares = (a, b) => a.dests.some(d => b.dests.some(x => x.path === d.path));
+  const kept = readEntries(userData).filter(old => !add.some(e => isStoppedRecordOf(old.rec, e.rec) && shares(old, e)));
+  return writeEntries(userData, kept.concat(add));
 }
 function clear(userData) { return writeEntries(userData, []); }
 

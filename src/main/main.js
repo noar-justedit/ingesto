@@ -27,7 +27,8 @@ const { makeCounterMatcher } = require('../shared/folder-names');
 const { isHdeSource } = require('../shared/sources');
 const { MODE, modeVerifiesContents } = require('../shared/modes');
 // The engine and its tools, one file per job (see ETAT_PROJET, « Architecture en bref »).
-const { performCopyMulti } = require('./engine');
+const { performCopyMulti, probeResume } = require('./engine');
+const { findStopped } = require('./resume');
 const { ctl, pauseEnd } = require('./run-control');
 const { checkOnePath, getMountedVolumes, volumeIdentity } = require('./volumes');
 const { FAILED_SUFFIX, resetFsyncBusyState } = require('./copy-io');
@@ -721,6 +722,24 @@ ipcMain.handle('check-counter-collision', async (_, destPaths, counter, template
     if (hit) return hit;
   }
   return null; // no collision
+});
+// The ingests that were stopped on these destinations (the folders that carry
+// the marker, resume.js), each with the drive it is on.
+ipcMain.handle('resume-find', async (_, destPaths, template) => {
+  const out = [];
+  for (const destPath of (Array.isArray(destPaths) ? destPaths : [])) {
+    try { for (const f of findStopped(String(destPath), String(template || ''))) out.push({ destPath, ...f }); } catch (_) {}
+  }
+  return out;
+});
+// Can this card be resumed in that folder of these destinations? The card is
+// scanned, nothing is written (engine.js, probeResume).
+ipcMain.handle('resume-probe', async (_, { source, destinations, options, relFolder }) => {
+  refuseIfCopying();
+  try {
+    return await probeResume({ ...source, resume: { relFolder: String(relFolder || '') } },
+      Array.isArray(destinations) ? destinations : [], Object.assign({}, options));
+  } catch (e) { return { ok: false, why: 'unreadable', reason: String(e && e.message || e), file: '', dest: '' }; }
 });
 // Returns both the max found and the next to use
 ipcMain.handle('scan-dest-counter-full', async (_, destPaths, template) => {

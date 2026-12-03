@@ -45,7 +45,7 @@ function pushSpark(speedBps){
 // destination verify is per-destination and lives on its sub-line. Drawing a
 // separate copy bar per destination would imply N independent operations that
 // the engine never performs.
-const TF_LBL = { queued:'QUEUED', copy:'COPYING', copied:'COPIED',
+const TF_LBL = { queued:'QUEUED', copy:'COPYING', resume:'RESUMING', copied:'COPIED',
                  verify:'VERIFYING', source:'CARD RE-READ',
                  done:'VERIFIED ✓', err:'ERROR',
                  // a finished card in a mode that reads nothing back
@@ -185,6 +185,10 @@ function tfProgress(d){
   }
   c.file   = d.currentFile || '';
   c.speed  = d.speed || 0;
+  // A resume: the card says so while it copies, with what is already there,
+  // and the file line says when a file is only read for the check.
+  if(d.phase === 'copy'){ c.resumed = !!d.resumed; c.resumedFiles = d.resumedFiles || 0; }
+  c.alreadyCopied = d.phase === 'copy' && !!d.alreadyCopied;
   // In a retry each destination is a SEPARATE engine run whose error count
   // restarts at zero. Overwriting would let the next group's clean start erase
   // a group that failed, and the card would end with a green tick.
@@ -368,7 +372,6 @@ function tfBar(phase, frac, thin){
 
 // Per-card ring. The bar underneath says WHICH phase by its colour; the ring
 // says HOW FAR, as a figure — the number the operator actually asks for.
-const TF_CR = 14, TF_CC = 2*Math.PI*TF_CR;    // radius / circumference
 // A full ring shows a tick rather than "100%" — the figure has served its
 // purpose by then, and the mark reads from further away.
 const TF_TICK = (px) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none"`
@@ -381,17 +384,12 @@ function tfDoneClean(c){ return !c.errors && c.phase !== 'err'; }
 function tfRingInner(frac, clean, px){
   return (frac >= 0.999 && clean) ? TF_TICK(px) : Math.round(frac*100)+'%';
 }
-function tfCardRing(i, phase, frac, clean){
+// The figure of a card: how far the whole card is (copy, then verification),
+// in the colour of its phase. A figure without a ring: the one ring on screen
+// is the queue's, so the two are never read as the same measure.
+function tfCardPct(i, phase, frac, clean){
   const col = TF_COL[phase] && TF_COL[phase] !== 'transparent' ? TF_COL[phase] : 'var(--text3)';
-  return `<div class="tf-cring">
-    <svg width="34" height="34" viewBox="0 0 34 34">
-      <circle cx="17" cy="17" r="${TF_CR}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="3.5"/>
-      <circle cx="17" cy="17" r="${TF_CR}" fill="none" stroke="${col}" stroke-width="3.5"
-        stroke-linecap="round" stroke-dasharray="${TF_CC.toFixed(2)}"
-        stroke-dashoffset="${(TF_CC*(1-frac)).toFixed(2)}" id="tfcring-${i}"/>
-    </svg>
-    <div class="cp" id="tfcpct-${i}" style="color:${col}">${tfRingInner(frac, clean, 15)}</div>
-  </div>`;
+  return `<span class="tf-cpct" id="tfcpct-${i}" style="color:${col}">${tfRingInner(frac, clean, 18)}</span>`;
 }
 
 // Full rebuild, only when the structure or a phase actually changed — the
@@ -408,7 +406,10 @@ function tfRender(){
   const doneLbl = !verifies ? TF_LBL.doneFast : S.tf.sizeOnly ? TF_LBL.doneNormal : TF_LBL.done;
 
   list.innerHTML = S.tf.cards.map((c,i) => {
-    const chip = c.phase === 'done' ? doneLbl : TF_LBL[c.phase];
+    const chip = c.phase === 'done' ? doneLbl : (c.phase === 'copy' && c.resumed) ? TF_LBL.resume : TF_LBL[c.phase];
+    // While a resumed card copies: what the drives already hold.
+    const resumeNote = (c.phase === 'copy' && c.resumed && c.resumedFiles > 0 && c.files)
+      ? `<span class="tf-sub">${c.resumedFiles} of ${c.files} files already copied</span>` : '';
     const plur = (n,w) => `${n} ${w}${n>1?'s':''}`;
     const sub  = [ c.clips != null ? plurClips(c.clips) : '', c.files ? plurFiles(c.files) : '', c.bytes ? fmtSize(c.bytes) : '' ]
                    .filter(Boolean).join(' · ');
@@ -417,15 +418,15 @@ function tfRender(){
                : `${fmtSpd(c.speed)}`;
     const dst0 = c.dests[0];
 
-    const ring = tfCardRing(i, c.phase, tfCardDone(c), tfDoneClean(c));
+    const ring = tfCardPct(i, c.phase, tfCardDone(c), tfDoneClean(c));
 
     const head = multi
       ? `<div class="tf-hd">${ring}<span class="tf-nm">${esc(c.name)}</span>
-           <span class="tf-sub">${sub}${sub?' · ':''}${plur(c.dests.length,'destination')}</span>
+           <span class="tf-sub">${sub}${sub?' · ':''}${plur(c.dests.length,'destination')}</span>${resumeNote}
            <span class="tf-chip ${c.phase}" id="tfchip-${i}">${chip}</span></div>`
       : `<div class="tf-hd">${ring}<span class="tf-nm">${esc(c.name)}</span><span class="tf-arrow">→</span>
            <span class="tf-nm">${esc(dst0 ? dst0.name : '-')}</span>
-           ${dst0 && dst0.net ? '<span class="tf-net">NETWORK</span>' : ''}
+           ${dst0 && dst0.net ? '<span class="tf-net">NETWORK</span>' : ''}${resumeNote}
            <span class="tf-chip ${c.phase}" id="tfchip-${i}">${chip}</span></div>`;
 
     const kids = multi ? `<div class="tf-kids">` + c.dests.map((x,j) => `
@@ -446,6 +447,7 @@ function tfRender(){
       ${head}
       <div id="tfbar-${i}">${tfBar(c.phase, c.frac)}</div>
       <div class="tf-ft"><span class="tf-file" id="tffile-${i}">${esc(c.file)}</span>
+        <span class="tf-have" id="tfhave-${i}" style="${c.alreadyCopied?'':'display:none'}">Already copied, read for the check</span>
         <span class="tf-meta" id="tfmeta-${i}">${meta}</span></div>
       ${kids}
     </div>`;
@@ -455,7 +457,7 @@ function tfRender(){
 // Cheap path: move the bars and refresh the labels, no DOM rebuild.
 function tfPaint(){
   if(!S.tf) return;
-  const sig = S.tf.cards.map(c => c.phase + '/' + c.dests.map(x=>x.phase).join(',') + '/' + c.files).join('|');
+  const sig = S.tf.cards.map(c => c.phase + '/' + c.dests.map(x=>x.phase).join(',') + '/' + c.files + '/' + (c.resumed ? c.resumedFiles : '')).join('|');
   if(sig !== S._tfSig){ S._tfSig = sig; tfRender(); }
   else {
     S.tf.cards.forEach((c,i) => {
@@ -463,16 +465,16 @@ function tfPaint(){
       if(b) b.style.width = (c.frac*100).toFixed(1)+'%';
       const f = document.getElementById(`tffile-${i}`);
       if(f) f.textContent = c.file;
+      const h = document.getElementById(`tfhave-${i}`);
+      if(h) h.style.display = c.alreadyCopied ? '' : 'none';
       const m = document.getElementById(`tfmeta-${i}`);
       if(m && c.phase!=='queued' && c.phase!=='done') m.textContent = fmtSpd(c.speed);
       const cd = tfCardDone(c);
-      const cr = document.getElementById(`tfcring-${i}`);
-      if(cr) cr.setAttribute('stroke-dashoffset', (TF_CC*(1-cd)).toFixed(2));
       const cp = document.getElementById(`tfcpct-${i}`);
       // innerHTML only when the tick has to appear or disappear; the rest of
       // the time this runs several times a second on every card.
       if(cp){
-        const want = tfRingInner(cd, tfDoneClean(c), 15);
+        const want = tfRingInner(cd, tfDoneClean(c), 18);
         if(cp.innerHTML !== want) cp.innerHTML = want;
       }
       c.dests.forEach((x,j) => {
@@ -496,7 +498,7 @@ function tfPaint(){
   const pct = document.getElementById('tf-ring-pct');
   const lbl = document.getElementById('tf-ring-lbl');
   if(arc){
-    const C = 2*Math.PI*26;
+    const C = 2*Math.PI*arc.r.baseVal.value;
     arc.setAttribute('stroke-dasharray', C.toFixed(2));
     arc.setAttribute('stroke-dashoffset', (C*(1-g.frac)).toFixed(2));
     arc.style.stroke = TF_COL[g.phase] || 'var(--green)';
@@ -505,7 +507,7 @@ function tfPaint(){
     // The queue tick waits for every card to be clean — one card in error and
     // the figure stays a figure.
     const clean = S.tf.cards.every(c => tfDoneClean(c));
-    const want = tfRingInner(g.frac, clean, 26);
+    const want = tfRingInner(g.frac, clean, 36);
     if(pct.innerHTML !== want) pct.innerHTML = want;
     pct.style.color = TF_COL[g.phase] || 'var(--green)';
   }

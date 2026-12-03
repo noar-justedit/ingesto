@@ -153,7 +153,7 @@ async function sendIngestNotification(R, base, run){
 
   const start = (base!=null) ? base : S.counter;
   for(let i=0;i<cards.length;i++){
-    await ntfyPush(ntfyCard(cards[i], padCounter(start+i, run && run.counterWidth), runSources, runDests));
+    await ntfyPush(ntfyCard(cards[i], padCounter(runCounterOf(run, cards[i][0].sourcePath, start+i), run && run.counterWidth), runSources, runDests));
     // ntfy servers throttle a burst from one client; a short gap keeps the
     // last card's message from being the one that gets dropped.
     if(i < cards.length-1) await new Promise(z=>setTimeout(z,400));

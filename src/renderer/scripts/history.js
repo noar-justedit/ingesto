@@ -377,7 +377,7 @@ function onProgress(d){
   if(S.kioskMode) kioskProgress(d);
   pushSpark(d.speed);
 
-  const phase = d.phase==='verify' ? (d.pass==='source'?'Card re-read':'Verifying') : 'Copying';
+  const phase = d.phase==='verify' ? (d.pass==='source'?'Card re-read':'Verifying') : d.resumed ? 'Resuming' : 'Copying';
   const col   = d.phase==='verify' ? (d.pass==='source'?'var(--pro)':'var(--blue)') : 'var(--green)';
   const strip = document.getElementById('tf-stats');
   if(strip) strip.style.setProperty('--pb-color', col);
@@ -404,6 +404,7 @@ function onProgress(d){
 }
 
 function onComplete(R){
+  dismissStopAsk();
   S.copying=false;
   setIngestLock(false);
   // Back to the volumes: the ingest is over, and the summary takes the stage.
@@ -413,7 +414,12 @@ function onComplete(R){
   const srcCount=[...new Set(R.map(r=>r.sourcePath||r.sourceName))].length;
   // The numbers actually written on disk, not whatever the field holds by now.
   const reportBase=(S.run && S.run.base!=null) ? S.run.base : S.counter;
-  S.counter=reportBase+srcCount;
+  // A start the engine refused altogether wrote nothing: it is not an ingest.
+  // It takes no counter and leaves no line in the reports or the history
+  // (it used to: "FAILED, 0 files" for a card that was never touched).
+  const notStarted = R.length>0 && R.every(r=>r.refused);
+  { const after = counterAfterRun(S.run, R);
+    S.counter = notStarted ? reportBase : (after != null ? after : reportBase+srcCount); }
   // If user had not overridden, keep auto mode
   renderCounter();
   updateBtn();persistPrefs();
@@ -421,7 +427,7 @@ function onComplete(R){
   // The records of this run, built once: the reports on the drives and the
   // history kept on this computer hold the same ones.
   let built = null;
-  try{ built = buildRunRecords(R, reportBase, S.run); }catch(e){ console.error('records', e); }
+  if(!notStarted){ try{ built = buildRunRecords(R, reportBase, S.run); }catch(e){ console.error('records', e); } }
   // The log reads the reports and the computer's history, so it is refreshed
   // AFTER both are written.
   const kept = (built && S.historyLocal) ? keepLocalHistory(built) : Promise.resolve();
@@ -759,6 +765,23 @@ function showEngineRefusal(R){
   }
   showOneEngineRefusal(R);
 }
+// A stopped ingest that cannot be resumed, and why. Said by the engine when a
+// resume is refused (PF-E12), and at Start when the stopped ingest of a card
+// is found but the engine says it cannot be resumed (launch.js, askResume).
+// `d`: { folder, dest, reason, file, absPath }. `first`: the button that
+// opens the window.
+function resumeRefusedSpec(d, first){
+  const m = x => `<span class="m">${esc(x)}</span>`;
+  return { title:['This ingest cannot','be resumed'],
+    cause:`<div>${m(d.folder||'')} on ${m(d.dest||'the destination')} is not a folder ingesto can prove it was filling with `+
+          `this card.</div>`+
+          `<div style="margin-top:8px">${esc(d.reason || 'It could not be checked against the card.')}</div>`+
+          (d.file ? `<div>${m(d.file)}</div>` : ''),
+    action:'Start a new ingest of this card, with another counter or another folder name.',
+    buttons:[first]
+      .concat(d.absPath?[{ label:'REVEAL FOLDER', value:'reveal', act:()=>revealPath(d.absPath) }]:[])
+      .concat([{ label:'CANCEL', value:'cancel', style:'ghost' }]) };
+}
 function showOneEngineRefusal(R){
   const r0=R[0]||{};
   const d=r0.refusalData||{};
@@ -818,6 +841,7 @@ function showOneEngineRefusal(R){
       buttons:[{ label:'CHANGE COUNTER', value:'counter', style:'fix', act:()=>pfChangeCounter() }]
         .concat(d.absPath?[{ label:'REVEAL FOLDER', value:'reveal', act:()=>revealPath(d.absPath) }]:[])
         .concat([CANCEL]) },
+    'PF-E12':resumeRefusedSpec(d, { label:'CHANGE COUNTER', value:'counter', style:'fix', act:()=>pfChangeCounter() }),
   };
   const spec = S9[r0.refusalCode];
   // An unknown code must still produce a refusal window, not a summary window:

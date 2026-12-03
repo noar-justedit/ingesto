@@ -103,6 +103,7 @@ const S = {
   ctxSlot:-1,
   writeSentinel:false,      // OFF by default: nothing is written on the card until the user opts in
   _clearSrcOnClose:false,   // clear sources when summary is dismissed
+  _resumeFrom:null,         // the stopped ingest the end-of-ingest window offers to resume
 
   // ── Set while the app runs (not saved, except where said) ──
   appVersion:'',            // this build's version, from the main process

@@ -38,6 +38,7 @@
 <script src="../shared/folder-names.js"></script>
 <script src="../shared/sources.js"></script>
 <script src="../shared/modes.js"></script>
+<script src="../shared/records.js"></script>
 <script src="lang/fr.js"></script>
 <script src="lang/zh-CN.js"></script>
 <script src="i18n.js"></script>
@@ -103,10 +104,10 @@ value="001">
      Hidden outside an ingest. -->
 <div class="tf-ring" id="tf-ring" style="display:none;">
   <div class="rw">
-    <svg width="60" height="60" viewBox="0 0 60 60">
-      <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/>
-      <circle cx="30" cy="30" r="26" fill="none" stroke="var(--green)" stroke-width="5"
-        stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" id="tf-ring-arc"/>
+    <svg width="84" height="84" viewBox="0 0 84 84">
+      <circle cx="42" cy="42" r="37" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/>
+      <circle cx="42" cy="42" r="37" fill="none" stroke="var(--green)" stroke-width="6"
+        stroke-linecap="round" stroke-dasharray="232.48" stroke-dashoffset="232.48" id="tf-ring-arc"/>
     </svg>
     <div class="rp" id="tf-ring-pct">0%</div>
   </div>
@@ -320,6 +321,7 @@ Start Ingest
 </div>
 <button id="sum-recopy" style="display:none;width:100%;margin-bottom:8px;padding:12px;border-radius:var(--rs);border:1px solid rgba(242,160,61,.5);background:rgba(242,160,61,.14);color:var(--orange);font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;">↻ Re-copy files</button>
 <div class="sum-actions">
+<button id="sum-resume" class="sum-resume" style="display:none;">Resume</button>
 <button id="sum-close">OK</button>
 </div>
 </div>

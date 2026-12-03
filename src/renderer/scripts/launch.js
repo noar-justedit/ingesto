@@ -2,7 +2,12 @@
 // Launch
 // ═══════════════════════════════════════════════════════
 function onStartBtn(){
-  if(S.copying){ doCancelCopy(); return; }
+  // Start becomes Cancel, and a button that was clicked keeps the keyboard:
+  // left there, the next press of Space or Enter (to wake the display, say)
+  // would press Cancel. The button gives the keyboard back, and stopping an
+  // ingest is asked for twice (askStopIngest).
+  { const b=document.getElementById('start-btn'); if(b && b.blur) b.blur(); }
+  if(S.copying){ askStopIngest(doCancelCopy); return; }
   // Nothing to copy, or nowhere to copy it: the button is out of date, never
   // a reason to start.
   if(!S.sources.length || !S.dests.length){ updateBtn(); return; }
@@ -12,7 +17,34 @@ function onStartBtn(){
 const PAUSE_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>';
 const PLAY_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>';
 const STOP_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>';
+// Stopping an ingest: never on one press. The window opens on KEEP COPYING,
+// so a key pressed twice by mistake changes nothing. `stop` is what stops
+// (the window's Cancel, the kiosk's).
+let _stopAsking=false;
+async function askStopIngest(stop){
+  if(_stopAsking || !S.copying) return;
+  _stopAsking=true;
+  let answer='keep';
+  try{
+    answer = await showRefusal({ code:'STOP', kind:'warn', focus:0,
+      title:['Stop this ingest?'],
+      lead:'The card will not be complete on the destinations.', leadKind:'warn',
+      cause:'What is already copied stays on the drives. Nothing is deleted.',
+      buttons:[{ label:'KEEP COPYING', value:'keep', style:'go' },
+               { label:'STOP', value:'stop', style:'ghost' }] });
+  } finally { _stopAsking=false; }
+  if(answer==='stop' && S.copying) stop();
+}
+// The ingest ended while the question was on screen: there is nothing left
+// to stop, and the end-of-ingest window must not open under it.
+function dismissStopAsk(){
+  if(!_stopAsking) return;
+  const ov=document.getElementById('pf-ov');
+  if(ov) ov.remove();
+  if(_pfPending){ const done=_pfPending; _pfPending=null; done('dismiss'); }
+}
 function onPauseBtn(){
+  { const p=document.getElementById('pause-btn'); if(p && p.blur) p.blur(); }
   if(!S.copying) return;
   if(!S.paused){
     S.paused=true;
@@ -415,6 +447,17 @@ function showRefusal(spec){
     ov.querySelectorAll('.pf-btn').forEach(el=>{
       el.onclick=()=>finish(btns[+el.dataset.i]);
     });
+    // `focus`: the button the keyboard starts on, when the window asks a
+    // question whose safe answer must be the one Enter gives.
+    // The keyboard then stays on the window's own buttons: Tab must not walk
+    // to the controls behind it (Pause, Settings) while the question is open.
+    if(spec.focus!=null){ const el=ov.querySelector(`.pf-btn[data-i="${+spec.focus}"]`);
+                          if(el) setTimeout(()=>{ try{ el.focus(); }catch(_){} }, 0);
+                          ov.onkeydown=(e)=>{ if(e.key!=='Tab') return;
+                            const bs=[...ov.querySelectorAll('.pf-btn')]; if(!bs.length) return;
+                            e.preventDefault();
+                            const at=bs.indexOf(document.activeElement);
+                            bs[(at + (e.shiftKey ? bs.length-1 : 1) + bs.length) % bs.length].focus(); }; }
     // Clicking the backdrop closes the window and does NOTHING else. Running
     // the last button's action instead would be dangerous: on the
     // write-protected-card warning the last button is "REMOVE THE CARD", and a
@@ -449,7 +492,12 @@ function pfOpenFilter(){
   if(d){ d.scrollIntoView({block:'center'});
          if(d.style.display==='none') d.style.display=''; }
 }
-async function startCopy(){
+// `resume`: the cards of this start that go back into the folder of a stopped
+// ingest, by path: Map(path -> { relFolder, counter }). It belongs to ONE
+// start: given by the Resume button, or answered when the start itself finds
+// a stopped ingest (askResume). A start that is abandoned takes it with it.
+async function startCopy(resume){
+  if(!(resume instanceof Map)) resume = new Map();
   flushPrefs();   // nothing typed a moment ago may be still waiting in the timer
   // `_starting` covers the window this function opens BEFORE `S.copying` is
   // set: the volume check, the counter scans and the disk-space dialog are all
@@ -517,6 +565,10 @@ async function startCopy(){
       return;
     }
   }
+  // ── Is there a stopped ingest of one of these cards on the destinations? ──
+  // Asked before anything else about the counter: a resume goes back into its
+  // own folder, with the counter that folder has.
+  if(!(await askResume(resume))) return;
 
   // ── Disk-space check (warning + override) ─────────────────────────────
   try {
@@ -564,11 +616,14 @@ async function startCopy(){
     // an await, and the template must not be editable while it is checked.
     setIngestLock(true);
     try {
-      collision = await window.ingesto.checkCounterCollision(
+      // Not for a resumed card: its folder is there, that is the point. The
+      // engine decides whether it may be resumed (resume.js).
+      const fresh = runCounters(S.counter, S.sources, resume).filter((n,i)=>!resume.has(S.sources[i].path));
+      collision = fresh.length ? await window.ingesto.checkCounterCollision(
         S.dests.map(d=>d.path),
-        S.sources.map((_,i)=>S.counter+i),
+        fresh,
         buildTplStr()
-      );
+      ) : null;
     } catch(e){
       // Failing OPEN here would mean the copy goes ahead with no overwrite check
       // at all and not a word on screen: the one guard against writing into an
@@ -645,6 +700,10 @@ async function startCopy(){
     proDouble:  S.proDoubleRead,
     filter:     buildFileFilterOptions(),
     base:       S.counter,
+    // The counter of each card, in the order of `sources` below.
+    counters:   runCounters(S.counter, S.sources, resume),
+    // The cards of this run that resume a stopped ingest (paths).
+    resumed:    S.sources.filter(x=>resume.has(x.path)).map(x=>x.path),
     // Frozen like the destinations: the report and the phone notification run
     // after the panels unlock, and they name folders that already exist on the
     // drive. A width changed in between would describe them wrongly.
@@ -732,12 +791,14 @@ async function startCopy(){
   }
   const sources=S.sources.map((s,i)=>({
     ...s,
-    counter:   padCounter(S.run.base+i, S.run.counterWidth),
+    counter:   padCounter(S.run.counters[i], S.run.counterWidth),
     cameraman: s.operator || globalOp  || '',
     camera:    s.camera   || globalCam || '',
     pp:        profileOf(s, globalPP),
     note:      s.note     || '',
     nameRule:  S.run.nameRule,
+    // The folder of the stopped ingest this card resumes, if it does.
+    resume:    resume.has(s.path) ? { relFolder: resume.get(s.path).relFolder } : undefined,
   }));
   // Group sources by their skipKeys signature (sources without skip → one batch; sources
   // with skip → individual calls). To keep things simple here, if ANY source has skipKeys,
@@ -821,11 +882,101 @@ async function startCopy(){
     // leave the same window open, just narrower.
     if(S._restartWanted){
       S._restartWanted=false; setIngestLock(false);
-      setTimeout(()=>{ S._starting=false; startCopy(); }, 0);
+      setTimeout(()=>{ S._starting=false; startCopy(resume); }, 0);
     } else {
       S._starting=false;
     }
   }
+}
+
+// The counter of each card of a start, in the order of the list. A card takes
+// the next number, from `base`; a card that resumes a stopped ingest keeps the
+// number its folder has, when the template puts one in the name, and that
+// number is not given to another card.
+function runCounters(base, sources, resume){
+  const kept = sources.map(s => { const r = resume && resume.get(s.path); return (r && Number.isFinite(r.counter)) ? r.counter : null; });
+  const taken = new Set(kept.filter(n => n != null));
+  let next = base;
+  return kept.map(n => { if(n != null) return n; while(taken.has(next)) next++; return next++; });
+}
+// The counter a card had in a run, by its path (the report, the notification).
+// `fallback`: for a run that froze no counters (a record rebuilt from results).
+function runCounterOf(run, sourcePath, fallback){
+  const k = (run && Array.isArray(run.counters) && run.sources) ? run.sources.findIndex(s=>s.path===sourcePath) : -1;
+  return k>=0 ? run.counters[k] : fallback;
+}
+// The counter the window shows after a run: one past the highest number a
+// card that was NOT a resume took, among the cards the engine answered for.
+// A resumed card had its number already.
+function counterAfterRun(run, R){
+  if(!run || !Array.isArray(run.counters)) return null;
+  const took = [...new Set(R.map(r => r.sourcePath))]
+    .map(p => run.sources.findIndex(s => s.path === p))
+    .filter(i => i >= 0 && !(run.resumed || []).includes(run.sources[i].path))
+    .map(i => run.counters[i]);
+  return took.length ? Math.max(run.base, Math.max(...took) + 1) : run.base;
+}
+// The options of the engine that decide WHICH files a card gives: what a
+// resume is checked against (resumeProbe) must be what the ingest will take.
+function scanOptions(){
+  return { mode:S.mode, folderTemplate:buildTplStr(), fileFilter:buildFileFilterOptions() };
+}
+// A stopped ingest of a card of this start, found on the destinations: the
+// operator is asked whether to resume it. Asked only when the engine says it
+// can be resumed (same test as the resume itself), so RESUME is never offered
+// to be refused. When it cannot, the window says why and offers a new ingest.
+// Fills `resume`; false when the start is called off.
+// Not in kiosk mode: its operator only loads a card and presses Start.
+async function askResume(resume){
+  if(S.kioskMode || !S.dests.length) return true;
+  let found = [];
+  try { found = await window.ingesto.resumeFind(S.dests.map(d=>d.path), buildTplStr()) || []; } catch(_) { found = []; }
+  for(const s of S.sources){
+    if(resume.has(s.path)) continue;
+    // The most recent stop of a card of this name.
+    const c = found.filter(f=>f.card===s.name).sort((a,b)=>String(b.started).localeCompare(String(a.started)))[0];
+    if(!c) continue;
+    let probe = null;
+    try { probe = await window.ingesto.resumeProbe({ source:{ name:s.name, path:s.path }, destinations:S.dests.map(d=>({ path:d.path, name:d.name })),
+                                                     options:scanOptions(), relFolder:c.relFolder }); } catch(_) { probe = null; }
+    const dest = S.dests.find(d=>d.path===c.destPath);
+    if(!probe || probe.ok !== true){
+      // Another card of the same name, or a start the engine refuses anyway:
+      // the ordinary start says what is wrong. Otherwise say why this stop
+      // cannot be resumed, before a refusal that would not.
+      if(!probe || ['other-card','refused','nothing'].includes(probe.why)) continue;
+      const answer = await showRefusal(Object.assign({ code:'PF-E12', kind:'warn' },
+        resumeRefusedSpec({ folder:c.relFolder, dest:(dest && dest.name) || c.destPath, reason:probe.reason, file:probe.file, absPath:probe.absPath },
+                          { label:'NEW INGEST', value:'new', style:'go' })));
+      if(answer!=='new') return false;
+      continue;
+    }
+    const m = x => `<span class="m">${esc(x)}</span>`;
+    const answer = await showRefusal({ code:'RESUME', kind:'info', focus:0,
+      title:['An ingest of this card','was stopped here'],
+      cause:`${m(c.relFolder)} on ${m((dest && dest.name) || c.destPath)} holds what was copied from ${m(s.name)} before the stop.`,
+      action:'Resume it: the files already there are kept, and the rest is copied. In SECURE and PRO they are compared with the card again.',
+      buttons:[{ label:'RESUME', value:'resume', style:'go' },
+               { label:'NEW INGEST', value:'new' },
+               { label:'CANCEL', value:'cancel', style:'ghost' }] });
+    if(answer==='resume') resume.set(s.path, { relFolder:c.relFolder, counter:c.counter });
+    else if(answer!=='new') return false;
+  }
+  return true;
+}
+// Resumes the ingest the end-of-ingest window says was stopped: the stopped
+// card goes back into its folder, with its counter, and the cards that were
+// waiting behind it follow. The cards the run had completed leave the list.
+function resumeStopped(){
+  const f=S._resumeFrom;
+  if(!f || S.copying || S._starting) return;
+  const card=S.sources.find(s=>s.path===f.sourcePath);
+  if(!card){ showToast('This card is no longer loaded: the ingest cannot be resumed from here.', 'warn', 7000); return; }
+  S._resumeFrom=null; S._clearSrcOnClose=false;
+  document.getElementById('sum-ov').classList.remove('open');
+  S.sources=S.sources.filter(s=>!f.completed.includes(s.path));
+  renderZoneList('src'); renderVolumes(); renderSourceInfoCards(); updateBtn();
+  startCopy(new Map([[card.path, { relFolder:f.relFolder, counter:f.counter }]]));
 }
 
 async function doCancelCopy(){

@@ -184,7 +184,7 @@ console.log('\none Unicode form for every name written (NFC)');
 
 console.log('\nthe rule travels with each card');
 ok(/S\.run = \{\s*tpl:\s*buildTplStr\(\),\s*nameRule:\s*nameRule\(\),/.test(REND), 'decided at START, with the template');
-ok(/nameRule:\s*S\.run\.nameRule,\s*\}\)\);/.test(REND), 'and given to the engine with each card');
+ok(/const sources=S\.sources\.map\(\(s,i\)=>\(\{[\s\S]{0,500}?nameRule:\s*S\.run\.nameRule,/.test(REND), 'and given to the engine with each card');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

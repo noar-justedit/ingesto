@@ -4,7 +4,7 @@
 'use strict';
 
 const { app } = require('electron');
-const { FAILED_SUFFIX, PART_SUFFIX } = require('./copy-io');
+const { ATOMIC_TMP_SUFFIX, FAILED_SUFFIX, PART_SUFFIX, RESUME_FILE } = require('./copy-io');
 const { isoSec, nfc, xmlEsc } = require('./util');
 const { PRO_EXT, getHashWasm } = require('./hashing');
 const { safeRename, safeUnlink, safeWriteTarget } = require('./source-lock');
@@ -19,7 +19,6 @@ const path = require('path');
 // zero-length manifest, report or sentinel, destroying the very record it was
 // updating.
 // Rename within a folder is atomic on every filesystem we target.
-const ATOMIC_TMP_SUFFIX = '.ingesto-tmp';
 function writeFileAtomic(target, content) {
   // NOT PART_SUFFIX: that one means "an interrupted media copy", and a stranded
   // manifest temp would then be reported to the user as a lost clip.
@@ -464,6 +463,7 @@ function isIngestoSidecar(rel, destBase, abs) {
   // manifest)" would make the operator doubt a folder the application had just
   // produced.
   if (/^ascmhl\//.test(rel)) return true;
+  if (rel === RESUME_FILE) return true;   // an ingest that was stopped (resume.js)
   if (/^INGESTO_report(\.unreadable)?(-\d+)?\.(html|csv|json)$/.test(rel)) return true;
   if (rel === destBase + '.xxh' || rel === destBase + '.xxh3' || rel === destBase + '.md5' ||
       rel === destBase + '.mhl') return true;

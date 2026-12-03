@@ -644,6 +644,9 @@ padding:3px 8px;border-radius:5px;white-space:nowrap;}
 color:var(--text3);font-family:var(--mono);}
 .tf-file{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .tf-meta{flex-shrink:0;}
+/* A resumed card: the file being read only for the check says so, after its
+   name, and gives way to it when the line is short. */
+.tf-have{flex-shrink:0;margin:0 auto 0 8px;color:var(--text3);font-style:italic;}
 .tf-kids{padding:8px 0 0 16px;display:flex;flex-direction:column;gap:7px;}
 .tf-kid{border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.02);padding:8px 11px;}
 .tf-dot{width:5px;height:5px;border-radius:50%;background:var(--text3);flex:0 0 auto;}
@@ -652,24 +655,23 @@ color:var(--text3);font-family:var(--mono);}
    is exactly the distance the operator watches it from. */
 .tf-ring{display:flex;align-items:center;gap:11px;margin-right:6px;flex:0 0 auto;}
 .tf-ring .rl{white-space:nowrap;}
-.tf-ring .rw{position:relative;width:60px;height:60px;flex:0 0 auto;}
+.tf-ring .rw{position:relative;width:84px;height:84px;flex:0 0 auto;}
 .tf-ring svg{transform:rotate(-90deg);}
 .tf-ring .rp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
+font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
 /* The -90° above is for the ARC, so that it starts at twelve o'clock. The tick
    drawn inside the ring must not inherit it, or the check lies on its side. */
-.tf-ring .rp svg, .tf-cring .cp svg{transform:none;}
+.tf-ring .rp svg{transform:none;}
 .tf-ring .rl{font-size:10.5px;color:var(--text3);line-height:1.5;}
 /* The queue title lives here: separate TRANSFERS and QUEUE headings would say
    the same thing twice, so one heading carries both, and the count. */
 .tf-ring .rl b{display:block;font-size:14px;font-weight:600;letter-spacing:.12em;
 text-transform:uppercase;color:var(--text3);}
 .tf-ring .rl span{font-family:var(--mono);}
-/* Per-card ring. The card bar shows the phase; the ring carries the figure. */
-.tf-cring{position:relative;width:34px;height:34px;flex:0 0 auto;}
-.tf-cring svg{transform:rotate(-90deg);}
-.tf-cring .cp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;}
+/* Per-card figure: the whole card, copy and verification. The bar below shows
+   the phase. Wide enough for "100%", so the name never moves. */
+.tf-cpct{flex:0 0 auto;min-width:52px;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;
+letter-spacing:-.02em;display:flex;align-items:center;}
 .tf-kpct{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
 font-family:var(--mono);flex:0 0 auto;}
 /* Throughput of THIS destination — measured per disk, so a NAS
@@ -811,8 +813,9 @@ padding:9px 11px;margin-bottom:6px;}
 .s-note-d{font-size:12px;color:var(--text3);line-height:1.5;margin-top:3px;text-wrap:pretty;}
 .sc-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 6px;}
 .sc-hd-l{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);}
-/* DONE is the only exit, alone and centred. REVEAL and EJECT are not exits. */
-.sum-actions{display:flex;justify-content:center;}
+/* DONE is the only exit, centred. REVEAL and EJECT are not exits. Resume,
+   when a stopped ingest can go on, sits beside it, the same size. */
+.sum-actions{display:flex;justify-content:center;gap:10px;}
 .sum-actions #sum-close{width:190px;}
 .err-block{background:rgba(242,85,90,.06);border:1px solid rgba(242,85,90,.18);
 border-radius:var(--rs);padding:9px 11px;margin-bottom:12px;max-height:230px;overflow-y:auto;}
@@ -1636,3 +1639,10 @@ body.no-src #counter-sec, body.no-dst #dst-setup{display:none;}
 .fs-title .tpl-ins{color:var(--text2);}
 .fs-title .tpl-ins:hover{color:var(--text);}
 .fs-title .ins-menu{top:calc(100% + 4px);}
+
+/* The end-of-ingest window of a stopped ingest: Resume, left of OK, the same
+   size. Green text, the colour of what moves a card forward (Start), on a
+   plain background so that OK stays the one filled button. */
+.sum-resume{width:190px;padding:10px;border-radius:var(--rs);border:1px solid rgba(53,201,139,.5);
+  background:var(--bg3);color:var(--green);font-family:var(--font);font-size:18px;font-weight:700;cursor:pointer;transition:all .15s;}
+.sum-resume:hover{background:var(--green-d);}

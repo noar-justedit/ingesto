@@ -116,13 +116,13 @@ console.log('\nthe width is frozen into the run');
   const src = require('./lib/source').RENDERER;
   // Anchored on the snapshot itself: the same assignment also appears in the
   // preferences writer, and a looser pattern was satisfied by that one.
-  ok(/base:\s*S\.counter,[\s\S]{0,400}?counterWidth:\s*S\.counterWidth,/.test(src),
+  ok(/base:\s*S\.counter,[\s\S]{0,900}?counterWidth:\s*S\.counterWidth,/.test(src),
      'the run snapshot carries the width');
-  ok(/padCounter\(base\+i,\s*run && run\.counterWidth\)/.test(src),
+  ok(/padCounter\(runCounterOf\(run, sp, base\+i\),\s*run && run\.counterWidth\)/.test(src),
      'the ingest report reads it from the snapshot');
-  ok(/padCounter\(start\+i,\s*run && run\.counterWidth\)/.test(src),
+  ok(/padCounter\(runCounterOf\(run, cards\[i\]\[0\]\.sourcePath, start\+i\),\s*run && run\.counterWidth\)/.test(src),
      'and so does the phone notification');
-  ok(/padCounter\(S\.run\.base\+i,\s*S\.run\.counterWidth\)/.test(src),
+  ok(/padCounter\(S\.run\.counters\[i\],\s*S\.run\.counterWidth\)/.test(src),
      'and the folder name itself comes from the same place');
 }
 

@@ -41,7 +41,10 @@ function buildRunRecords(R, base, run){
   // Group by source PATH, not name: two cards labelled the same ("Untitled",
   // "NO NAME") would collapse into one record, dropping the second card from
   // the client-facing report entirely.
-  const uniq=[...new Set(R.map(r=>r.sourcePath||r.sourceName))];
+  // A card the engine refused wrote nothing: it is not an ingest and gets no
+  // line, alone or among cards that ran.
+  const uniq=[...new Set(R.map(r=>r.sourcePath||r.sourceName))]
+    .filter(sp=>!R.filter(r=>(r.sourcePath||r.sourceName)===sp).every(r=>r.refused===true));
   const now=new Date(), p=x=>String(x).padStart(2,'0');
   // One date format everywhere: DD.MM.YYYY HH:MM. The year stays in the
   // report lines: this is the one document meant to be archived.
@@ -68,7 +71,9 @@ function buildRunRecords(R, base, run){
     const cached = rs.some(r=>r.doubleReadCached) ? ' · card re-read came from memory'
                  : rs.some(r=>r.coldVerify===false) ? ' · read-back may have come from memory' : '';
     const skippedN = r0.skippedFiles||0;
-    let result='OK'+cached+(skippedN>0?` · ${skippedN} already on drive, not copied`:''), rclass='r-ok';
+    // A resume: the card was stopped, then completed in the same folder.
+    const resumed=rs.some(r=>r.resumed===true);
+    let result='OK'+cached+(skippedN>0?` · ${skippedN} already on drive, not copied`:'')+(resumed?' · resumed':''), rclass='r-ok';
     if(canceled){ result='canceled'; rclass='r-err'; }
     else if(unstable>0){ result='⚠ suspect card'; rclass='r-suspect'; }
     else if(errors>0||failed>0){ const n=errors||failed; result=`${n} error${n>1?'s':''}`; rclass='r-err'; }
@@ -80,7 +85,7 @@ function buildRunRecords(R, base, run){
     const allErrs=[];
     for(const r of rs) for(const e of (r.errorList||[])) allErrs.push(reportErrEntry(e, rs.length>1 ? driveNameOf(r) : ''));
     const errs=allErrs.slice(0, REPORT_ERR_MAX), errsMore=allErrs.length-errs.length;
-    return { n:padCounter(base+i, run && run.counterWidth), date:dateStr, card:name,
+    return { n:padCounter(runCounterOf(run, sp, base+i), run && run.counterWidth), date:dateStr, card:name,
       // Where the card actually landed under the destination. With subfolders
       // the card name alone does not say where the footage is, and a report
       // that cannot be matched to the drive is worth little.
@@ -97,7 +102,7 @@ function buildRunRecords(R, base, run){
       // Light report: this card is recorded without its file names. Cards
       // already in the report are carried over untouched.
       fileList:RP.full?(r0.fileList||[]).map(f=>({path:f.path,size:f.size,mtime:f.mtime})):[],
-      errs, errsMore };
+      errs, errsMore, ...(resumed?{resumed:true}:{}) };
   });
   return { RP, runDests, newRecs, isoNow };
 }
@@ -124,7 +129,8 @@ async function updateReports(R, base, run, built){
           'warn', 8000);
       } else if(existing){ created=existing.created||isoNow; records=Array.isArray(existing.records)?existing.records:[]; }
     }catch(_){}
-    records=records.concat(newRecs);
+    // A resumed ingest takes the place of the stop it resumes (shared/records.js).
+    records=window.IngestoShared.dropResumedStops(records, newRecs).concat(newRecs);
     // A report that could not be written must not fail in silence (the handler
     // answers false): the drive would leave the truck with the footage and no
     // INGESTO_report at all. Say it, once per destination.
@@ -336,6 +342,7 @@ async function buildReportHtml(created, updated, destPath, records){
       result:r.result, rclass:r.rclass, note:r.note, skipped:r.skipped||0,
       copyMs:r.copyMs, v1Ms:r.v1Ms, v2Ms:r.v2Ms };
     if (Number.isFinite(r.clips)) o.clips = r.clips|0;
+    if (r.resumed === true) o.resumed = true;
     const errs = reportErrs(r);
     if (errs.length) { o.errs = errs; if (+r.errsMore > 0) o.errsMore = +r.errsMore|0; }
     const pairs = reportFilePairs(r);

@@ -12,12 +12,18 @@ async function onFinderDrop(filePath, clientX, forceZone){
   const full = info.path || filePath;
   const entry={name:cardNameForPath(full)||info.name, path:full};
   // Use explicit zone if provided (from dropDZ), otherwise detect from mouse position
-  let zone = forceZone;
-  if(!zone){
-    const x = (clientX !== undefined) ? clientX : _lastMouseX;
-    zone = x < 264 ? 'src' : 'dst';
-  }
+  const zone = forceZone || zoneAtX((clientX !== undefined) ? clientX : _lastMouseX);
   addToZone(zone, entry);
+}
+// The zone a drop from the file manager goes to: Source on the left half of
+// the window, Destination on the right, the middle of the centre column
+// between them. Read from the layout as it is now: the columns change width
+// with the window.
+function zoneAtX(x){
+  const c = document.getElementById('center');
+  const r = c ? c.getBoundingClientRect() : null;
+  const mid = (r && r.width) ? (r.left + r.right) / 2 : window.innerWidth / 2;
+  return x < mid ? 'src' : 'dst';
 }
 
 // ═══════════════════════════════════════════════════════

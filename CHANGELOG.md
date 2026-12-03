@@ -2,6 +2,47 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.16.0 (2026-12-03)
+From feedback on a real shoot (thank you Manuel López).
+
+Fixed
+- Pressing Space or Enter during an ingest stopped it: the Start button
+  becomes Cancel and kept the keyboard, so a key pressed to wake the display
+  pressed Cancel. The buttons no longer keep the keyboard, and Cancel asks
+  before it stops anything ("Stop this ingest?"), opening on KEEP COPYING.
+  Same in kiosk mode, where Start could also be pressed a second time by a
+  key, under the progress or the result screen.
+- A card the engine refused to start (nothing written) no longer takes a
+  counter nor leaves a "FAILED, 0 files" line in the reports and the history.
+- A folder dropped from the Finder or the Explorer on the right part of the
+  Source column was added as a destination: the column was decided by a
+  fixed position, narrower than the column. It now follows the layout.
+
+New
+- Resume. An ingest that was stopped (Cancel, a crash, a power cut) can be
+  continued in its folder. The end-of-ingest window offers it (Resume), and so
+  does the next Start of the card: ingesto finds the stopped ingest on the
+  destinations and asks, whatever the folder template.
+  Files already written are not written again. In SECURE and PRO they are
+  read back and compared with the card like the others; in FAST and SIZE CHECK
+  they are accepted on their size, as those modes accept any copy. A
+  half-written file is removed and copied again.
+  ingesto only goes back into a folder it can prove it was filling with that
+  card (a marker it leaves while an ingest runs, with the fingerprint of the
+  card): anything else is refused as before, with the reason. The reports and
+  the history show one line for the card, "OK · resumed".
+  While it runs, the window says it is a resume (RESUMING), how many files
+  are already copied, and which file is only read again for the check: in
+  SECURE and PRO the bar starts again from 0 % because those files are read
+  from the card again, which is what lets the resume prove what a full
+  ingest proves.
+
+Interface
+- During an ingest, the ring of the queue is larger, and it is the only
+  ring: each card shows its figure alone, larger. The two rings measured
+  different things (the queue, weighted by size, and one card) and read as
+  the same measure.
+
 ## 2.15.3 (2026-12-02)
 Fixed
 - The end-of-ingest window names a folder of the card that could not be read
