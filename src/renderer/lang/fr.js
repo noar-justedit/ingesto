@@ -657,6 +657,24 @@ window.INGESTO_LANG_FR = {
     /* ── Ingest report (HTML and CSV) ── */
     "ingesto - Ingest Report": "ingesto - Rapport d'ingest",
     "INGEST REPORT": "RAPPORT D'INGEST",
+    "FILE": "FICHIER",
+    "MODIFIED": "MODIFIÉ",
+    "Contents report…": "Rapport de contenu…",
+    "· the HTML report to send, cards only. Turns HTML on": "· le rapport HTML à envoyer, cartes seulement. Active le HTML",
+    "A contents report can be made once the ingest is over.": "Un rapport de contenu se fait une fois l'ingest terminé.",
+    "Listing the folder…": "Lecture de la liste des fichiers…",
+    "This folder could not be read.": "Ce dossier n'a pas pu être lu.",
+    "Contents report saved.": "Rapport de contenu enregistré.",
+    "Not saved: a report is never written inside the folder it describes. Choose another place.": "Non enregistré : un rapport n'est jamais écrit dans le dossier qu'il décrit. Choisissez un autre emplacement.",
+    "The contents report could not be saved.": "Le rapport de contenu n'a pas pu être enregistré.",
+    "ingesto - Contents Report": "ingesto - Rapport de contenu",
+    "CONTENTS REPORT": "RAPPORT DE CONTENU",
+    "Made {date}": "Établi le {date}",
+    "Nothing was copied and nothing was verified: this is what the folder held when the report was made.": "Rien n'a été copié ni vérifié : voici ce que contenait le dossier au moment du rapport.",
+    "Virtual volume: its files are produced while they are read. The sizes are the ones it announced.": "Volume virtuel : ses fichiers sont produits à la lecture. Les tailles sont celles qu'il annonçait.",
+    "Part of the folder could not be read, and is not listed:": "Une partie du dossier n'a pas pu être lue et n'est pas listée :",
+    "Written by ingesto. Made without an ingest: the files were listed, not read.": "Écrit par ingesto. Établi sans ingest : les fichiers ont été listés, pas lus.",
+    "Save the contents report": "Enregistrer le rapport de contenu",
     "Created {date}": "Créé le {date}",
     "last update {date}": "dernière mise à jour le {date}",
     "Export PDF": "Exporter en PDF",
@@ -1048,8 +1066,8 @@ window.INGESTO_LANG_FR = {
       "· la norme récente, dans un dossier <code>ascmhl</code>. Fonctionne avec tous les algorithmes",
     "Point your phone camera at the code: it opens <a data-js=\"open-ntfy-site\" class=\"ntfy-link\">ntfy.sh</a>, where the free app is available for iPhone and Android.<br><br> Then open the app and subscribe to the topic above. Pick a long, hard-to-guess topic name: on the public server it is the only thing protecting your notifications.":
       "Visez le code avec l'appareil photo du téléphone : il ouvre <a data-js=\"open-ntfy-site\" class=\"ntfy-link\">ntfy.sh</a>, où l'app gratuite existe pour iPhone et Android.<br><br> Ouvrez ensuite l'app et abonnez-vous au sujet ci-dessus. Choisissez un nom de sujet long et difficile à deviner : sur le serveur public, c'est la seule protection de vos notifications.",
-    "Runs after each ingest (not when canceled). Variables: <b>{destPath} · {card} · {count} · {bytes} · {result}</b> (quote them, e.g. <b>\"{destPath}\"</b>). ⚠ This executes exactly what you type. Only enter commands you trust.<br><b>{result}=ok</b> means the run finished without errors, not that anything was verified: a FAST copy also says ok. To act on a card, use the handoff below.":
-      "Lancée après chaque ingest (pas après une annulation). Variables : <b>{destPath} · {card} · {count} · {bytes} · {result}</b> (entre guillemets, par exemple <b>\"{destPath}\"</b>). ⚠ Exécute exactement ce que vous tapez. N'entrez que des commandes de confiance.<br><b>{result}=ok</b> veut dire que l'exécution s'est terminée sans erreur, pas que quoi que ce soit a été vérifié : une copie FAST dit aussi ok. Pour agir sur une carte, utilisez la remise de la carte ci-dessous.",
+    "Runs after each ingest (not when canceled). Variables: <b>{destPath} · {card} · {count} · {bytes} · {result} · {reportHtml} · {reportPdf} · {reportJson}</b> (quote them, e.g. <b>\"{destPath}\"</b>). The command runs once the reports are written; a report variable is empty when that format is off. ⚠ This executes exactly what you type. Only enter commands you trust.<br><b>{result}=ok</b> means the run finished without errors, not that anything was verified: a FAST copy also says ok. To act on a card, use the handoff below.":
+      "Lancée après chaque ingest (pas après une annulation). Variables : <b>{destPath} · {card} · {count} · {bytes} · {result} · {reportHtml} · {reportPdf} · {reportJson}</b> (entre guillemets, par exemple <b>\"{destPath}\"</b>). La commande est lancée une fois les rapports écrits ; une variable de rapport est vide quand ce format est désactivé. ⚠ Exécute exactement ce que vous tapez. N'entrez que des commandes de confiance.<br><b>{result}=ok</b> veut dire que l'exécution s'est terminée sans erreur, pas que quoi que ce soit a été vérifié : une copie FAST dit aussi ok. Pour agir sur une carte, utilisez la remise de la carte ci-dessous.",
     "Runs <b>once per card</b>, after the ingest, with the path to a JSON document as its <b>last argument</b>. The document says where the card is, what was copied where, what was verified, and answers <b>safeToErase</b>. It lives in a temporary folder and is deleted when your command returns. Nothing is written on the card or in the destination.<br>⚠ This executes exactly what you type, and the document is meant to be read by a script that may erase a card. Only enter commands you trust.":
       "Lancée <b>une fois par carte</b>, après l'ingest, avec le chemin d'un document JSON en <b>dernier argument</b>. Le document dit où est la carte, ce qui a été copié où, ce qui a été vérifié, et répond à <b>safeToErase</b>. Il est placé dans un dossier temporaire et supprimé quand votre commande se termine. Rien n'est écrit sur la carte ni sur la destination.<br>⚠ Exécute exactement ce que vous tapez, et le document est fait pour être lu par un script qui peut effacer une carte. N'entrez que des commandes de confiance.",
     /* Context menu of a template */

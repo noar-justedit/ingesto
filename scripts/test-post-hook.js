@@ -167,6 +167,64 @@ console.log('\nwhat the hook is told about the result');
   ok(launched.length === 0, 'a cancelled run does not run the command');
 }
 
+console.log('\nthe reports, given to the command (2.17.0)');
+{
+  cmd('/usr/local/bin/send.sh "{reportPdf}" "{reportHtml}" "{reportJson}"');
+  launched = [];
+  const W = { '/Volumes/SHUTTLE_1': { html: '/Volumes/SHUTTLE_1/INGESTO_report.html', pdf: '/Volumes/SHUTTLE_1/INGESTO_report.pdf', json: '' } };
+  ctx.runPostHook([result()], RUN, W);
+  await flush();
+  ok(launched.length === 1 && launched[0][1] === W['/Volumes/SHUTTLE_1'].pdf && launched[0][2] === W['/Volumes/SHUTTLE_1'].html && launched[0][3] === '',
+     'the report of the first destination, path by path; a format that was not written is empty');
+  launched = [];
+  ctx.runPostHook([result()], RUN, null);
+  await flush();
+  ok(launched.length === 1 && launched[0].slice(1).every(a => a === ''), 'no report written: the variables are empty, the command still runs');
+  // The main process checks the command against the one in Settings with the
+  // same list of variables: a variable the window fills and the main process
+  // did not know would make every such command refused.
+  const { HOOK_VARS, HOOK_VAR_NAMES } = require('../src/shared/hook-vars');
+  const MAIN = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');
+  const m = vm.createContext({ HOOK_VARS, RegExp, Array, String });
+  vm.runInContext(extractFn(MAIN, 'argvMatchesTemplate'), m);
+  const every = '/usr/local/bin/x.sh ' + HOOK_VAR_NAMES.map(n => `"{${n}}"`).join(' ');
+  cmd(every);
+  launched = [];
+  ctx.runPostHook([result()], RUN, W);
+  await flush();
+  ok(launched.length === 1 && launched[0].slice(1).every(a => !/\{\w+\}/.test(a)), 'every variable of the list is filled in by the window');
+  ok(m.argvMatchesTemplate(launched[0], ctx.tokenizeCommand(every)) === true, 'and the main process recognises the command it is asked to run');
+  // The command of the help text in Settings, as an operator types it.
+  const typed = '/usr/local/bin/send.sh "{reportPdf}" "{reportHtml}" "{reportJson}"';
+  cmd(typed); launched = [];
+  ctx.runPostHook([result()], RUN, W);
+  await flush();
+  ok(m.argvMatchesTemplate(launched[0], ctx.tokenizeCommand(typed)) === true, 'a command using the report variables is one the main process accepts to run');
+}
+
+console.log('\nthe command waits for the reports (2.17.0)');
+{
+  // A script that sends the PDF must find it written. The real onComplete,
+  // with the reports taking their time.
+  const order = [];
+  const W = { '/D': { html: '/D/INGESTO_report.html', pdf: '/D/INGESTO_report.pdf', json: '' } };
+  const S = { copying: true, counter: 1, historyLocal: false, kioskMode: false, sources: [],
+              run: { base: 1, counters: [1], sources: [{ path: '/c' }], dests: [{ path: '/D' }], report: { any: true } } };
+  let gotten = null;
+  const c = vm.createContext({ console, Promise, Set, Map, Math, Array, Number, S,
+    dismissStopAsk(){}, setIngestLock(){}, tfExit(){}, renderCounter(){}, updateBtn(){}, persistPrefs(){},
+    window: { ingesto: { setPowerBlock(){} } },
+    buildRunRecords: () => ({}), keepLocalHistory: async () => {},
+    updateReports: () => new Promise(r => setTimeout(() => { order.push('reports'); r(W); }, 30)),
+    refreshSessionLog(){}, renderHistorySettings(){}, sendIngestNotification: async () => {}, addSummaryNote(){},
+    runPostHook: (R, run, w) => { order.push('hook'); gotten = w; }, runHandoff(){}, renderSummaryNotes(){}, playIngestSound(){},
+    showEngineRefusal(){}, showSummary(){}, kioskAfterIngest(){}, counterAfterRun: () => 2, buildReportHtml(){} });
+  vm.runInContext(extractFn(REND, 'onComplete'), c);
+  c.onComplete([{ sourcePath: '/c', success: true }]);
+  await new Promise(r => setTimeout(r, 80));
+  ok(order.join() === 'reports,hook' && gotten === W, 'the command runs once the reports are written, and is told where they are');
+}
+
 console.log('\nand the limit that issue #10 is about');
 {
   // Stated here so nobody reads "ok" as "verified". It means the run finished

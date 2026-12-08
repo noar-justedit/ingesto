@@ -108,8 +108,12 @@ function buildRunRecords(R, base, run){
 }
 // Writes the reports of a run on its destinations. `built` is what
 // buildRunRecords() gave for this run, when the caller already has it.
+// Returns what was written, per destination: { [destPath]: { html, pdf, json } },
+// each the full path of the file, or '' when that format is off or failed.
+// The command after ingest is given those of the first destination.
 async function updateReports(R, base, run, built){
   const { RP, runDests, newRecs, isoNow } = built || buildRunRecords(R, base, run);
+  const written = {};
   for(const d of runDests){
     let created=isoNow, records=[], unreadable=false;
     try{
@@ -134,18 +138,32 @@ async function updateReports(R, base, run, built){
     // A report that could not be written must not fail in silence (the handler
     // answers false): the drive would leave the truck with the footage and no
     // INGESTO_report at all. Say it, once per destination.
-    const failedNames=[];
-    const w = async (name, fn) => { let r=false; try{ r = await fn(); }catch(_){ r=false; } if(r===false) failedNames.push(name); };
-    if(RP.html){ await w('INGESTO_report.html', async () => window.ingesto.reportWrite(d.path, await buildReportHtml(created, isoNow, d.path, records), unreadable)); }
+    const failedNames=[], done={ html:'', pdf:'', json:'' };
+    const w = async (name, fn) => { let r=false; try{ r = await fn(); }catch(_){ r=false; } if(r===false) failedNames.push(name); return r!==false; };
+    const at = name => reportPathOn(d.path, name);
+    if(RP.html){
+      const html = await buildReportHtml(created, isoNow, d.path, records);
+      if(await w('INGESTO_report.html', () => window.ingesto.reportWrite(d.path, html, unreadable))) done.html = at('INGESTO_report.html');
+      // The same page, printed: the PDF never says something the HTML does not.
+      if(RP.pdf && await w('INGESTO_report.pdf', () => window.ingesto.reportWritePdf(d.path, html))) done.pdf = at('INGESTO_report.pdf');
+    }
     // No history could be read (HTML and JSON absent or unreadable): the CSV
     // may still hold one, so this run is APPENDED to it rather than replacing it.
     const csvAppend = !(records.length > newRecs.length);
     if(RP.csv){  await w('INGESTO_report.csv',  () => window.ingesto.reportWriteNamed(d.path, 'INGESTO_report.csv', buildReportCsv(csvAppend ? newRecs : records), csvAppend)); }
-    if(RP.json){ await w('INGESTO_report.json', () => window.ingesto.reportWriteNamed(d.path, 'INGESTO_report.json', buildReportJson(created, isoNow, d.path, records))); }
+    if(RP.json && await w('INGESTO_report.json', () => window.ingesto.reportWriteNamed(d.path, 'INGESTO_report.json', buildReportJson(created, isoNow, d.path, records)))) done.json = at('INGESTO_report.json');
+    written[d.path] = done;
     if(failedNames.length){
       showToast(`The ingest report could not be written to "${esc(d.name||d.path)}" (${failedNames.join(', ')}). The footage is there, the report is not. Check that the drive is still mounted and writable.`, 'warn', 10000);
     }
   }
+  return written;
+}
+// The full path of a report file at the root of a destination, written the
+// way this computer writes paths.
+function reportPathOn(dir, name){
+  const sep = window.ingesto.platform==='win32' ? '\\' : '/';
+  return String(dir||'').replace(/[\\/]+$/, '') + sep + name;
 }
 // A record's file list, whatever its origin (reportFilePairs(), further down
 // in this file): fresh records carry `fileList` ({path,size,…}); records
@@ -248,6 +266,52 @@ async function gzipB64(str){
   let bin=''; const CH=0x8000;
   for(let i=0;i<buf.length;i+=CH) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+CH));
   return btoa(bin);
+}
+// The report of what a folder holds, made without an ingest (right-click on
+// a volume or a loaded card). `d` is what contents-scan returned. Nothing was
+// copied and nothing was verified, and the page says so first: it is a list,
+// not a proof. Same look as the ingest report; no script, so the PDF printed
+// from it is the page as it stands, every file listed.
+function buildContentsReportHtml(d, made){
+  const escH=(x)=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const lang = (typeof INGESTO_I18N!=='undefined' && INGESTO_I18N) ? INGESTO_I18N.getLanguage() : 'en';
+  const files = (d.files||[]).slice().sort((a,b)=>a.p<b.p?-1:a.p>b.p?1:0);
+  const clips = Number.isFinite(d.clips) ? d.clips|0 : null;
+  const cam = d.camera ? [d.camera.brand, d.camera.model].filter((x,i,a)=>x && a.indexOf(x)===i).join(' ') : '';
+  const tiles = [[files.length, tr(files.length===1?'FILE':'FILES')]]
+    .concat(clips!=null?[[clips, tr(clips===1?'CLIP':'CLIPS')]]:[])
+    .concat([[fmtSize(d.bytes||0), tr('TOTAL SIZE')]])
+    .concat(cam?[[cam, tr('CAMERA')]]:[]);
+  const day = (s) => { try{ const t=new Date(s*1000),p=x=>String(x).padStart(2,'0');
+    return `${p(t.getDate())}.${p(t.getMonth()+1)}.${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`; }catch(_){ return '-'; } };
+  const unread = (d.unreadable||[]);
+  const rows = files.map(f=>`<tr class="rec"><td class="c-wrap">${escH(f.p)}</td><td class="c-r">${fmtSize(f.s||0)}</td><td class="c-mut">${day(f.m)}</td></tr>`).join('');
+  return `<!doctype html><html lang="${escH(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(tr('ingesto - Contents Report'))}</title>
+<style>${REPORT_CSS}</style></head><body><div class="wrap">
+
+<div class="card">
+<div class="hd"><div style="flex-grow:1;min-width:0;">
+<div class="brand">ingesto<span>.</span></div>
+<div class="ttl">${escH(tr('CONTENTS REPORT'))}</div>
+<div class="path">${escH(d.path)}</div>
+<div class="meta">${escH(trf('Made {date}', {date:fmtReportDate(made)}))}</div>
+</div></div>
+<div class="lead">${escH(tr('Nothing was copied and nothing was verified: this is what the folder held when the report was made.'))}</div>
+${d.hde?`<div class="lead warn">${escH(tr('Virtual volume: its files are produced while they are read. The sizes are the ones it announced.'))}</div>`:''}
+${unread.length?`<div class="lead bad">${escH(tr('Part of the folder could not be read, and is not listed:'))} ${unread.map(u=>`<span class="m">${escH(u)}</span>`).join(' ')}</div>`:''}
+<div class="tiles" style="grid-template-columns:repeat(${tiles.length},1fr)">
+${tiles.map(([v,l])=>`<div class="tile"><b>${escH(v)}</b><span>${escH(l)}</span></div>`).join('')}
+</div>
+</div>
+
+<div class="card" style="padding:16px 14px;">
+<table class="files"><thead><tr><th>${escH(tr('FILE'))}</th><th class="c-r">${escH(tr('SIZE'))}</th><th>${escH(tr('MODIFIED'))}</th></tr></thead>
+<tbody>${rows}</tbody></table>
+</div>
+
+<div class="ft">${escH(tr('Written by ingesto. Made without an ingest: the files were listed, not read.'))}</div>
+</div>
+</body></html>`;
 }
 async function buildReportHtml(created, updated, destPath, records){
   const escH=(x)=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -397,8 +461,8 @@ ${totalClips!=null?`<div class="tile"><b>${totalClips}</b><span>${escH(tr(totalC
 <span><b style="color:#35c98b;">${escH(tr('COPY'))}</b> ${escH(tr('copy pass'))}</span>
 <span><b style="color:#4d90f0;">${escH(tr('VERIFY'))}</b> ${escH(tr('read back on the destination'))}</span>
 <span><b style="color:#a880ff;">${escH(tr('RE-READ'))}</b> ${escH(tr('card re-read'))}</span>
-${anyFl?`<span>${escH(tr('Click ▸ on a line to list the files.'))}</span>`:''}
-${records.some(r=>reportErrs(r).length)?`<span>${escH(tr('Click a result marked ▸ to see what went wrong.'))}</span>`:''}
+${anyFl?`<span class="screen">${escH(tr('Click ▸ on a line to list the files.'))}</span>`:''}
+${records.some(r=>reportErrs(r).length)?`<span class="screen">${escH(tr('Click a result marked ▸ to see what went wrong.'))}</span>`:''}
 </div>
 </div>
 

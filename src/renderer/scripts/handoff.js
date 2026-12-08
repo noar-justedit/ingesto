@@ -260,7 +260,8 @@ async function handoffDryRun(){
 // interface state would let a drive added or removed while a card copied
 // change what the hook is told about a run that is already finished. The
 // report and the phone notification follow the same rule.
-function runPostHook(R, run){
+// `written`: what updateReports wrote, per destination ({ html, pdf, json }).
+function runPostHook(R, run, written){
   // The switch and the command come from the snapshot, never from the live
   // state: Settings stays reachable while an ingest runs.
   const hk = (run && run.hook) || null;
@@ -281,8 +282,11 @@ function runPostHook(R, run){
   // its variables replaced as a WHOLE argument value. A hostile card name is
   // just an argv string — it cannot inject, and a path with spaces just works.
   const runDests = (run && Array.isArray(run.dests) && run.dests.length) ? run.dests : S.dests;
-  const vars={ '{destPath}':(runDests[0]?runDests[0].path:''), '{card}':names.join(', '),
-    '{count}':String(uniq.length), '{bytes}':String(bytes), '{result}':result };
+  const first = runDests[0] ? runDests[0].path : '';
+  const rep = (written && first && written[first]) || {};
+  const vars={ '{destPath}':first, '{card}':names.join(', '),
+    '{count}':String(uniq.length), '{bytes}':String(bytes), '{result}':result,
+    '{reportHtml}':rep.html||'', '{reportPdf}':rep.pdf||'', '{reportJson}':rep.json||'' };
   const argv=tokenizeCommand(cmd).map((tok,idx)=>{
     // Never substitute into argv[0]: otherwise a hook written as "{destPath}\x"
     // would let an attacker-controlled card label choose the PROGRAM that runs.

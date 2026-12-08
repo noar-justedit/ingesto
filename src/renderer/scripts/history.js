@@ -445,7 +445,9 @@ function onComplete(R){
       detail: (S.ntfyServer||'ntfy.sh')+' did not answer ('+S._ntfyFailed+'). '+
               'Check the network or the topic name.' });
   }).catch(()=>{});
-  runPostHook(R, run);
+  // The command after ingest waits for the reports: it is told where they are,
+  // and a script that sends the PDF must find it written.
+  reports.then(w => runPostHook(R, run, w), () => runPostHook(R, run, null));
   runHandoff(R, run);
   // S.run is released at the END of this function, not here. The window is
   // built below, and driveNameOf, the mode line and the "every card is

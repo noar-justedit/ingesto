@@ -142,13 +142,15 @@ function sentinelIsDamaged(root) {
 // ──────────────────────────────────────────────────────────────────────────
 // Walk a directory recursively, returning a list of { p, s, m } objects.
 // Skips the sentinel file itself and any dot-files we created.
+// `unreadable`, when given, receives the folders that could not be listed
+// ('.' for the root), so that a list missing part of a card can say so.
 // ──────────────────────────────────────────────────────────────────────────
-function listAllFiles(root, currentVersion) {
+function listAllFiles(root, currentVersion, unreadable) {
   const out = [];
   function walk(dir, relBase) {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
-    catch (_) { return; }
+    catch (_) { if (Array.isArray(unreadable)) unreadable.push(relBase || '.'); return; }
     for (const ent of entries) {
       const name = ent.name;
       const full = path.join(dir, name);

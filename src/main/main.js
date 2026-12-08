@@ -88,6 +88,7 @@ function checkForUpdate() {
 }
 const { detectCamera }                 = require('./camera-detect');
 const { inspectCard, appendIngest, listAllFiles } = require('./sentinel');
+const { htmlToPdf } = require('./pdf');
 const { countClips } = require('./clips');
 // The ingest report on a destination: an HTML page carrying its own history as
 // a compressed block. Same reasoning, tighter numbers, because a report is
@@ -925,7 +926,7 @@ async function approveCommand(kind, tpl) {
 // The hook's arguments carry values ({card}, {destPath}...) that change at
 // every run, so what is approved is the command AS TYPED (tpl), and each
 // argument must be that template with only its variables filled in.
-const HOOK_VARS = /(\{(?:destPath|card|count|bytes|result)\})/;
+const { HOOK_VARS } = require('../shared/hook-vars');
 function argvMatchesTemplate(argv, tpl) {
   if (!Array.isArray(tpl) || tpl.length !== argv.length || !tpl.every(t => typeof t === 'string')) return false;
   if (argv[0] !== tpl[0]) return false;            // the program is never a variable
@@ -1120,6 +1121,50 @@ ipcMain.handle('report-write', async (_, destPath, html, preserveExisting) => {
     return true;
   }
   catch (_) { return false; }
+});
+// The report as a PDF, beside the HTML, printed from the same page (pdf.js).
+// Written again at every ingest, like the HTML.
+ipcMain.handle('report-write-pdf', async (_, destPath, html) => {
+  try {
+    if (!fs.statSync(destPath).isDirectory()) return false;
+    writeFileAtomic(path.join(destPath, 'INGESTO_report.pdf'), await htmlToPdf(html, { landscape: true }));
+    return true;
+  } catch (_) { return false; }
+});
+// ─── Report of a folder's contents, without an ingest ──────────────────────
+// What the folder holds: its files, their size and date, its clips and the
+// camera. Nothing is copied, nothing is read but the listing, nothing is
+// written on it. The window builds the page (reports.js) and asks where to
+// save it (contents-report-save).
+ipcMain.handle('contents-scan', async (_, folderPath) => {
+  try {
+    const p = String(folderPath || '');
+    if (!p || !fs.statSync(p).isDirectory()) return null;
+    const unreadable = [];
+    const files = listAllFiles(p, undefined, unreadable);
+    const hde = isHdeSource(p) || await isVirtualSource(p);
+    let camera = null;
+    if (!hde) { try { camera = detectCamera(p) || null; } catch (_) {} }
+    return { path: p, name: path.basename(p) || p, files, unreadable, camera, hde,
+             clips: countClips(files.map(f => f.p)), bytes: files.reduce((a, f) => a + (f.s || 0), 0) };
+  } catch (_) { return null; }
+});
+// Asks where to save the report, then writes the page and its PDF side by
+// side, under the name chosen. Never inside the folder the report describes:
+// that folder is the source, and the source is never written to.
+ipcMain.handle('contents-report-save', async (_, { html, folderPath, defaultName }) => {
+  const base = String(defaultName || 'INGESTO_contents').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+  const r = await dialog.showSaveDialog(mainWindow, { title: i18n.t('Save the contents report'),
+    defaultPath: path.join(app.getPath('desktop'), base + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  const pdfPath = /\.pdf$/i.test(r.filePath) ? r.filePath : r.filePath + '.pdf';
+  if (folderPath && pathContains(String(folderPath), pdfPath)) return { ok: false, inside: true };
+  const htmlPath = pdfPath.replace(/\.pdf$/i, '.html');
+  try {
+    writeFileAtomic(htmlPath, String(html));
+    writeFileAtomic(pdfPath, await htmlToPdf(html, { landscape: false }));
+    return { ok: true, pdf: pdfPath, html: htmlPath };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 ipcMain.handle('report-open', async (_, destPath) => {
   try { await shell.openPath(path.join(destPath, 'INGESTO_report.html')); return true; }

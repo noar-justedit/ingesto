@@ -39,6 +39,7 @@
 <script src="../shared/sources.js"></script>
 <script src="../shared/modes.js"></script>
 <script src="../shared/records.js"></script>
+<script src="../shared/hook-vars.js"></script>
 <script src="lang/fr.js"></script>
 <script src="lang/zh-CN.js"></script>
 <script src="i18n.js"></script>
@@ -635,6 +636,7 @@ Save
 <div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="HTML" id="rf-html" checked><span class="slider"></span></label><span class="set-sub-lbl">HTML</span><span class="set-sub-hint">· to read and print</span></div>
 <div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="CSV" id="rf-csv"><span class="slider"></span></label><span class="set-sub-lbl">CSV</span><span class="set-sub-hint">· for spreadsheets</span></div>
 <div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="JSON" id="rf-json"><span class="slider"></span></label><span class="set-sub-lbl">JSON</span><span class="set-sub-hint">· for tools and scripts</span></div>
+<div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="PDF" id="rf-pdf"><span class="slider"></span></label><span class="set-sub-lbl">PDF</span><span class="set-sub-hint">· the HTML report to send, cards only. Turns HTML on</span></div>
 <div class="set-sep"></div>
 <div class="set-subrow"><label class="switch"><input type="checkbox" aria-label="Full report" id="rf-full" checked><span class="slider"></span></label><span class="set-sub-lbl">Full report</span><span class="set-sub-hint">· list every ingested file</span></div>
 <div class="set-subnote" id="rf-full-note"></div>
@@ -688,7 +690,7 @@ Then open the app and subscribe to the topic above. Pick a long, hard-to-guess t
 <div class="set-desc">Runs a shell command after ingest</div>
 <div class="set-details" id="hook-details">
 <div class="set-field" style="align-items:flex-start;"><label for="set-hook" style="padding-top:9px;">Command</label><input type="text" id="set-hook" placeholder="(command to run)"></div>
-<div class="set-hint">Runs after each ingest (not when canceled). Variables: <b>{destPath} · {card} · {count} · {bytes} · {result}</b> (quote them, e.g. <b>"{destPath}"</b>). ⚠ This executes exactly what you type. Only enter commands you trust.<br><b>{result}=ok</b> means the run finished without errors, not that anything was verified: a FAST copy also says ok. To act on a card, use the handoff below.</div>
+<div class="set-hint">Runs after each ingest (not when canceled). Variables: <b>{destPath} · {card} · {count} · {bytes} · {result} · {reportHtml} · {reportPdf} · {reportJson}</b> (quote them, e.g. <b>"{destPath}"</b>). The command runs once the reports are written; a report variable is empty when that format is off. ⚠ This executes exactly what you type. Only enter commands you trust.<br><b>{result}=ok</b> means the run finished without errors, not that anything was verified: a FAST copy also says ok. To act on a card, use the handoff below.</div>
 </div>
 </div>
 
@@ -753,6 +755,7 @@ Then open the app and subscribe to the topic above. Pick a long, hard-to-guess t
 <script src="scripts/summary-actions.js"></script>
 <script src="scripts/report-template.js"></script>
 <script src="scripts/reports.js"></script>
+<script src="scripts/contents-report.js"></script>
 <script src="scripts/kiosk.js"></script>
 <script src="scripts/verify-folder.js"></script>
 <script src="scripts/utils.js"></script>

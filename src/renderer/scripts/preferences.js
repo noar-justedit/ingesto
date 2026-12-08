@@ -61,6 +61,7 @@ const SETTINGS = [
   { key:'reportHtml', cat:'ingestReport', valid: isBool },
   { key:'reportCsv', cat:'ingestReport', valid: isBool },
   { key:'reportJson', cat:'ingestReport', valid: isBool },
+  { key:'reportPdf', cat:'ingestReport', valid: isBool },
   { key:'reportFull', cat:'ingestReport', valid: isBool },
   // The file filter. Its main switch is never saved: it is off at each launch.
   // A format added to ingesto after the file was written gets its category's
@@ -149,12 +150,12 @@ function showSettings() {
   const check = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
   check('report-toggle', S.writeReport);
   check('rf-html', S.reportHtml); check('rf-csv', S.reportCsv);
-  check('rf-json', S.reportJson); check('rf-full', S.reportFull);
+  check('rf-json', S.reportJson); check('rf-pdf', S.reportPdf); check('rf-full', S.reportFull);
   updateReportDetailNote();
   check('cksum-toggle', S.writeChecksum);
   check('cf-list', S.cksumList); check('cf-mhl', S.cksumMhl); check('cf-ascmhl', S.ascMhl);
   // A master switch with no format under it is shown off (see initMaster).
-  initMaster('report-toggle', (S.reportHtml||S.reportCsv||S.reportJson), v=>S.writeReport=v, ()=>S.writeReport);
+  initMaster('report-toggle', anyReportFormat(), v=>S.writeReport=v, ()=>S.writeReport);
   initMaster('cksum-toggle', (S.cksumList||S.cksumMhl||S.ascMhl), v=>S.writeChecksum=v, ()=>S.writeChecksum);
   check('set-ntfy-en', S.ntfyEnabled);
   { const sv = document.getElementById('set-ntfy-server'); if (sv) sv.value = S.ntfyServer;

@@ -61,7 +61,7 @@ const S = {
   volumes:[], sources:[], dests:[],
   kioskMode:false, kioskPin:'',
   writeReport:true,
-  reportHtml:true, reportCsv:false, reportJson:false, reportFull:true,
+  reportHtml:true, reportCsv:false, reportJson:false, reportPdf:false, reportFull:true,
   writeChecksum:true,
   cksumList:true, cksumMhl:false, ascMhl:false,
   ntfyEnabled:false, ntfyServer:'https://ntfy.sh', ntfyTopic:'',
@@ -104,6 +104,7 @@ const S = {
   writeSentinel:false,      // OFF by default: nothing is written on the card until the user opts in
   _clearSrcOnClose:false,   // clear sources when summary is dismissed
   _resumeFrom:null,         // the stopped ingest the end-of-ingest window offers to resume
+  _contentsBusy:false,      // a contents report is being made (contents-report.js)
 
   // ── Set while the app runs (not saved, except where said) ──
   appVersion:'',            // this build's version, from the main process

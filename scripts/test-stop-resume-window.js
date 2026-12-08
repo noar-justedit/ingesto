@@ -355,7 +355,7 @@ const sent = (log) => log.engine.flatMap(p => p.sources).map(s => s.counter + ':
       window: { IngestoShared: require('../src/shared/records'), ingesto: {
         reportRead: async () => ({ created: 'c', records: [{ n: '007', card: 'A', folder: '007_A', result: 'OK' }, stop] }),
         reportWrite: async (p, html) => { written.push(JSON.parse(html)); return true; }, reportWriteNamed: async () => true } } });
-    vm.runInContext(extractFn(REND, 'updateReports'), uc);
+    vm.runInContext(extractFn(REND, 'updateReports') + '\n' + extractFn(REND, 'reportPathOn'), uc);
     await uc.updateReports([], 9, {}, { RP: { html: true }, runDests: [{ path: '/d', name: 'D' }], newRecs: [res], isoNow: 'n' });
     ok(written.length === 1 && written[0].length === 2 && written[0].map(r => r.result).join('|') === 'OK|OK · resumed', 'the report on the drive shows the card once, resumed');
 

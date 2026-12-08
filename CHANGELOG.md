@@ -2,6 +2,24 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.17.0 (2026-12-08)
+New
+- PDF report. Settings > Ingest Report > PDF writes `INGESTO_report.pdf`
+  beside the HTML on each destination, after each ingest: the same page,
+  printed, with the cards only (a few pages a production can read). It needs
+  the HTML, which carries the history of the drive: turning the PDF on turns
+  the HTML on, turning the HTML off turns the PDF off.
+- Contents report. Right-click on a volume or a loaded card, "Contents
+  report…": ingesto lists what the folder holds (files, sizes, dates, clips,
+  camera) and saves it as a PDF with its HTML page, where the operator
+  chooses. Nothing is copied or verified, and the report says so first. It
+  is never saved inside the folder it describes, and it is refused during an
+  ingest. A folder that could not be read is named.
+- The command after ingest is told where the reports are: `{reportHtml}`,
+  `{reportPdf}`, `{reportJson}` (first destination; empty when that format is
+  off or could not be written). It now runs once the reports are written:
+  before, it could start while they were still being written.
+
 ## 2.16.0 (2026-12-03)
 From feedback on a real shoot (thank you Manuel López).
 

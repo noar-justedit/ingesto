@@ -1,8 +1,10 @@
 // ══════════════════════════ INGEST REPORT ══════════════════════════
+// Is any format of the report switched on? One answer for the master switch.
+function anyReportFormat(){ return !!(S.reportHtml||S.reportCsv||S.reportJson||S.reportPdf); }
 function onReportToggle(el){
   S.writeReport=el.checked;
   // Re-enabling the master with no format selected → turn on the default (HTML)
-  if(el.checked && !(S.reportHtml||S.reportCsv||S.reportJson)){
+  if(el.checked && !anyReportFormat()){
     S.reportHtml=true;
     const h=document.getElementById('rf-html'); if(h) h.checked=true;
   }
@@ -26,12 +28,20 @@ function updateReportDetailNote(){
     ? 'The next ingest will list every file it copies. Cards already in the report keep what they recorded.'
     : 'The next ingest will be recorded as a single line, without file names. Cards already in the report keep their file lists.';
 }
-function onReportFmt(){
-  const wasAny=S.reportHtml||S.reportCsv||S.reportJson;
-  S.reportHtml=!!document.getElementById('rf-html')?.checked;
-  S.reportCsv =!!document.getElementById('rf-csv')?.checked;
-  S.reportJson=!!document.getElementById('rf-json')?.checked;
-  syncMaster('report-toggle', (S.reportHtml||S.reportCsv||S.reportJson), wasAny, v=>S.writeReport=v);
+// `el`: the switch just flipped. The PDF is the HTML page printed, and the
+// HTML is what carries the history of the drive from one ingest to the next:
+// without it, each PDF would hold the last ingest only. So the PDF turns the
+// HTML on, and turning the HTML off turns the PDF off.
+function onReportFmt(el){
+  const wasAny=anyReportFormat();
+  const box=id=>document.getElementById(id);
+  if(el && el.id==='rf-pdf' && el.checked && box('rf-html')) box('rf-html').checked=true;
+  if(el && el.id==='rf-html' && !el.checked && box('rf-pdf')) box('rf-pdf').checked=false;
+  S.reportHtml=!!box('rf-html')?.checked;
+  S.reportCsv =!!box('rf-csv')?.checked;
+  S.reportJson=!!box('rf-json')?.checked;
+  S.reportPdf =!!box('rf-pdf')?.checked && S.reportHtml;
+  syncMaster('report-toggle', anyReportFormat(), wasAny, v=>S.writeReport=v);
   persistPrefs();
 }
 function onChecksumToggle(el){

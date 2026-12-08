@@ -46,6 +46,8 @@ const ctx = vm.createContext({
     reportRead:      async () => null,
     reportWrite:     async (p, html) => { written.push(['html', p, html]); return true; },
     reportWriteNamed: async (p, name, body) => { written.push([name, p, body]); return true; },
+    reportWritePdf:  async (p, html) => { written.push(['pdf', p, html]); return true; },
+    platform: 'darwin',
   } },
   showToast(){}, esc: (s) => String(s),
   // The real one: the record number in the report has to be written with the
@@ -61,7 +63,7 @@ const ctx = vm.createContext({
 });
 vm.runInContext(extractFn(REND, 'reportErrEntry'), ctx);
 vm.runInContext(extractFn(REND, 'padCounter'), ctx);
-vm.runInContext(extractFn(REND, 'runCounterOf') + '\n' + extractFn(REND, 'buildRunRecords') + '\n' + extractFn(REND, 'updateReports'), ctx);
+vm.runInContext(extractFn(REND, 'runCounterOf') + '\n' + extractFn(REND, 'buildRunRecords') + '\n' + extractFn(REND, 'updateReports') + '\n' + extractFn(REND, 'reportPathOn'), ctx);
 
 const result = (over) => Object.assign({
   sourceName: 'A001', sourcePath: '/card', destPath: '/D/001_A001', relFolder: '001_A001',
@@ -83,6 +85,46 @@ console.log('\nthe run writes what was switched on when it started');
   ok(written.length === 1, 'exactly one file is written');
   ok(written[0][0] === 'html', 'and it is the HTML report');
   ok(/A\.MOV/.test(written[0][2]), 'with the file list, because the run asked for a full report');
+}
+
+console.log('\nthe PDF report (2.17.0): the HTML page, printed');
+{
+  ctx.S.reportPdf = true;   // the live switch: the run below did not ask for a PDF
+  written = [];
+  let w = await ctx.updateReports([result()], 1, RUN({ any: true, html: true, csv: false, json: false, full: true }));
+  ok(!written.some(x => x[0] === 'pdf') && w['/D'].pdf === '', 'a run started without the PDF writes none, whatever the switch says now');
+  written = [];
+  w = await ctx.updateReports([result()], 1, RUN({ any: true, html: true, csv: false, json: true, pdf: true, full: true }));
+  const html = written.find(x => x[0] === 'html'), pdf = written.find(x => x[0] === 'pdf');
+  ok(html && pdf && pdf[2] === html[2] && pdf[1] === '/D', 'the PDF is printed from the very page written as the HTML');
+  ok(w['/D'].html === '/D/INGESTO_report.html' && w['/D'].pdf === '/D/INGESTO_report.pdf' && w['/D'].json === '/D/INGESTO_report.json',
+     'what was written is returned, path by path, for the command after ingest');
+  ctx.window.ingesto.reportWritePdf = async () => false;
+  written = [];
+  w = await ctx.updateReports([result()], 1, RUN({ any: true, html: true, csv: false, json: false, pdf: true, full: true }));
+  ok(w['/D'].pdf === '' && w['/D'].html === '/D/INGESTO_report.html', 'a PDF that could not be written is not announced');
+  ctx.window.ingesto.reportWritePdf = async (p, h) => { written.push(['pdf', p, h]); return true; };
+  ctx.window.ingesto.platform = 'win32';
+  ok(ctx.reportPathOn('E:\\', 'INGESTO_report.pdf') === 'E:\\INGESTO_report.pdf' && ctx.reportPathOn('E:\\SHUTTLE', 'x.pdf') === 'E:\\SHUTTLE\\x.pdf',
+     'on Windows the paths are written the Windows way');
+  ctx.window.ingesto.platform = 'darwin';
+  ctx.S.reportPdf = false;
+}
+
+console.log('\nthe PDF switch in Settings: the PDF needs the HTML (2.17.0)');
+{
+  // The HTML is what carries the history of the drive: a PDF without it
+  // would hold the last ingest only.
+  const boxes = { 'rf-html': { id: 'rf-html', checked: false }, 'rf-csv': { id: 'rf-csv', checked: false },
+                  'rf-json': { id: 'rf-json', checked: false }, 'rf-pdf': { id: 'rf-pdf', checked: false } };
+  const master = { checked: false, disabled: false };
+  const st = { writeReport: false, reportHtml: false, reportCsv: false, reportJson: false, reportPdf: false };
+  const c = vm.createContext({ S: st, persistPrefs(){}, document: { getElementById: (id) => id === 'report-toggle' ? master : boxes[id] } });
+  vm.runInContext(extractFn(REND, 'anyReportFormat') + '\n' + extractFn(REND, 'syncMaster') + '\n' + extractFn(REND, 'onReportFmt'), c);
+  boxes['rf-pdf'].checked = true; c.onReportFmt(boxes['rf-pdf']);
+  ok(st.reportPdf && st.reportHtml && boxes['rf-html'].checked && master.checked && st.writeReport, 'PDF on: the HTML comes on with it, and the report is on');
+  boxes['rf-html'].checked = false; c.onReportFmt(boxes['rf-html']);
+  ok(!st.reportPdf && !st.reportHtml && !boxes['rf-pdf'].checked && !master.checked, 'HTML off: the PDF goes with it');
 }
 
 console.log('\nthe record of a card: its clips, as the engine counted them (2.15.0)');

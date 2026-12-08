@@ -33,8 +33,9 @@ macOS · Windows · Linux.
 - **Refuses to start when something is wrong** rather than failing file by file
   — a drive that was unplugged after being loaded, two cards that would land in
   the same folder, a card with nothing on it.
-- **Writes what it did**: an HTML/CSV/JSON report, checksum lists, MHL and
-  ASC MHL v2.0 manifests, and a push notification per card.
+- **Writes what it did**: an HTML/CSV/JSON report, and its PDF to send to a
+  production, checksum lists, MHL and ASC MHL v2.0 manifests, and a push
+  notification per card.
 - **Never claims more than it can prove.** The word *verified* is reserved for
   a run in which every file was read back from the destination and compared
   (SECURE, PRO). FAST says *not verified*; SIZE CHECK says *sizes checked* —
@@ -192,6 +193,10 @@ Three columns: what you copy, what is happening, where it goes.
   (HTML, CSV, JSON). In Settings, **Ingest History** switches it off, deletes
   it, or purges what is older than a number of days when ingesto starts (off
   by default).
+- **Contents report**: right-click on a volume or a loaded card, *Contents
+  report…*. ingesto lists what the folder holds (files, sizes, dates, clips,
+  camera) and saves it as a PDF with its HTML page, where you choose, never
+  inside that folder. Nothing is copied or verified, and the report says so.
 - **Click a line** to open its details: date and time, number of files, size,
   duration of each phase, copy speed, copy mode, every destination, operator,
   camera, picture profile and note.
@@ -435,6 +440,13 @@ Rules, all enforced before anything is written:
 - The ingest report stays at the root of each destination and records the full
   path of every card, so the report always matches what is on the drive. The
   ntfy notification carries the same full path.
+- The PDF (Settings > Ingest Report > PDF) is the HTML report printed, cards
+  only: `INGESTO_report.pdf`, beside the HTML, rewritten after each ingest. It
+  needs the HTML, which carries the history of the drive.
+- The command after ingest (Settings) runs once the reports are written. Its
+  variables: `{destPath}`, `{card}`, `{count}`, `{bytes}`, `{result}`, and the
+  report of the first destination, `{reportHtml}`, `{reportPdf}`,
+  `{reportJson}` (empty when that format is off).
 
 ---
 

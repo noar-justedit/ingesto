@@ -81,6 +81,7 @@ function renderSourceInfoCards(){
     const head = card.querySelector('.src-info-header');
     head.onkeydown = function(event){ if(event.key==='Enter'||event.key===' '){ event.preventDefault(); toggleSIC(i); } };
     head.onclick = function(){ toggleSIC(i); };
+    head.oncontextmenu = function(event){ const s=S.sources[i]; if(s) sourceCardMenu(event, s.path); };
     card.querySelector('.sic-rm').onclick = function(event){ event.stopPropagation(); removeZoneAt('src', i); };
     card.querySelector('[data-js="operator"]').oninput = function(){ sanitizeMeta(this); updateSrcField(i, 'operator', this.value); };
     card.querySelector('[data-js="camera"]').oninput = function(){ sanitizeMeta(this); markForced(i, 'camera'); updateSrcField(i, 'camera', this.value); };

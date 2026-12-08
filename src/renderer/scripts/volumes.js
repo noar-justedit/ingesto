@@ -217,6 +217,10 @@ function winVolMenu(e,p){
   } else {
     m.appendChild(item('wvc-dst','Set as DESTINATION', ()=>winVolAdd(p,'dst')));
   }
+  // What it holds, without an ingest (contents-report.js).
+  { const busy = S.copying || S._starting;
+    const cr=item('wvc-report'+(busy?' wvc-disabled':''),'Contents report…', ()=>{ if(!busy) makeContentsReport(p); });
+    m.appendChild(cr); }
   // Hiding a volume that's currently in use as source/destination would be confusing — offer it only otherwise.
   if(!isSrc && !isDst){
     const isHidden=S.hiddenVolumes.has(p);

@@ -67,6 +67,12 @@ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:11px;color:#808693;padding:12px 2px 0;}
 .legend b{font-weight:600;}
 .ft{font-size:11px;color:#6f757f;padding:0 2px;line-height:1.6;}
+/* The contents report (a folder listed without an ingest). */
+.lead{font-size:12.5px;color:#aeb3bd;margin-top:12px;line-height:1.5;}
+.lead.warn{color:#f2a03d;}.lead.bad{color:#f2555a;}
+.lead .m{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;}
+table.files tbody td{padding:6px 11px;}
+td.c-wrap{white-space:normal;overflow-wrap:anywhere;width:100%;}
 @media (max-width:760px){.tiles{grid-template-columns:repeat(2,1fr);}
 .wrap{padding:14px 12px 26px;}.card{padding:15px;}}
 @media print{:root{color-scheme:light}
@@ -91,7 +97,11 @@ tbody tr.rec:nth-child(even) td{background:#fafafa;}
 .r-ok{color:#0f7a45;background:#e6f5ec;}.r-err{color:#c62828;background:#fdecec;}
 .r-suspect{color:#a85c00;background:#fdf1e0;}
 .t-copy{color:#0f7a45;}.t-v1{color:#1a73c7;}.t-v2{color:#6b3fd4;}.t-na,.t-sep{color:#999;}
-.legend,.ft{color:#666;}}
+.legend,.ft{color:#666;}
+.screen{display:none;}
+.lead{color:#333;}.lead.warn{color:#a85c00;}.lead.bad{color:#c62828;}
+table.files tbody td{padding:3px 8px;font-size:10.5px;}
+thead{display:table-header-group;}tr{break-inside:avoid;}}
 `;
 
 const REPORT_VIEWER_JS = `var _D=null,_B=[],_P=null;function _sz(b){if(!b)return'0 B';var u=['B','KB','MB','GB','TB'],i=0;while(b>=1000&&i<4){b/=1000;i++;}return(i?b.toFixed(1):Math.round(b))+' '+u[i];}

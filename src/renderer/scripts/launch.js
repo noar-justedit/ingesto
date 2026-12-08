@@ -728,7 +728,7 @@ async function startCopy(resume){
     // already half-written is allowed to contain. What was set when START was pressed
     // is what the run produces.
     report: { any: S.writeReport, html: S.reportHtml, csv: S.reportCsv,
-              json: S.reportJson, full: S.reportFull },
+              json: S.reportJson, pdf: S.reportPdf && S.reportHtml, full: S.reportFull },
     handoff: { on: S.handoffEnabled === true, cmd: S.handoffCommand || '' },
     // Frozen for exactly the reason the handoff above is. The gear button is
     // not locked during an ingest, so Settings can be opened mid-copy: read at
