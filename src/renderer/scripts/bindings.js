@@ -44,6 +44,8 @@ on('#fb-system', 'click', function (event) { toggleFilter('system'); });
 on('#fb-network', 'click', function (event) { toggleFilter('network'); });
 on('#fb-showhidden', 'click', function (event) { toggleShowHidden(); });
 on('#refresh-btn', 'click', function (event) { loadVolumes(true); });
+on('#vv-list', 'click', function (event) { setVolView('list'); });
+on('#vv-icons', 'click', function (event) { setVolView('icons'); });
 on('#tab-vols', 'click', function (event) { setCenterTab('vols'); });
 on('#tab-hist', 'click', function (event) { setCenterTab('hist'); });
 on('#tpl-sel', 'click', function (event) { toggleTemplateMenu(event); });

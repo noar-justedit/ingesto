@@ -25,8 +25,8 @@ const ICO_NOTE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" st
 
 // A loaded card. Folded, three lines: its whole name, its source number with
 // its size and clips, the folder it will create. Unfolded: its files, the
-// operator, camera and profile one per line, and the notes. During an ingest
-// it fills with the colour of its phase (setFill, progress.js).
+// operator, camera and profile one per line, and the notes. Once its ingest
+// is over it shows the outcome, green or red (paintSourceOutcome, progress.js).
 function renderSourceInfoCards(){
   const list  = document.getElementById('src-info-list');
   if(!list) return;
@@ -44,7 +44,6 @@ function renderSourceInfoCards(){
     const pp      = src.pp       || '';
     const note    = src.note     || '';
     return `<div class="src-info-card${isOpen ? ' open' : ''}" id="sic-${i}">
-      <i class="fillbar" aria-hidden="true"></i>
       <div class="src-info-header" role="button" tabindex="0"
         aria-expanded="${isOpen ? 'true' : 'false'}"
         aria-label="${esc(src.name)}, ${isOpen ? 'collapse' : 'expand'} this card">
@@ -52,6 +51,7 @@ function renderSourceInfoCards(){
         <span class="src-info-name" data-i18n-skip title="${esc(src.path)}">${esc(src.name)}</span>
         ${src._inspectFailed ? `<span class="zi-dot" title="${esc(src._inspectFailed)}">?</span>` : ''}
         <span class="sic-note" id="sicnote-${i}" title="This card has a note"${note.trim() ? '' : ' hidden'}>${ICO_NOTE}</span>
+        <span class="sic-end" id="sicend-${i}" hidden></span>
         <button class="sic-rm" aria-label="Remove card ${esc(src.name)}" title="Remove card">×</button>
       </div>
       <div class="sic-sub">
@@ -84,6 +84,7 @@ function renderSourceInfoCards(){
     head.onclick = function(){ toggleSIC(i); };
     head.oncontextmenu = function(event){ const s=S.sources[i]; if(s) sourceCardMenu(event, s.path); };
     card.querySelector('.sic-rm').onclick = function(event){ event.stopPropagation(); removeZoneAt('src', i); };
+    paintSourceOutcome(i);
     card.querySelector('[data-js="operator"]').oninput = function(){ sanitizeMeta(this); updateSrcField(i, 'operator', this.value); };
     card.querySelector('[data-js="camera"]').oninput = function(){ sanitizeMeta(this); markForced(i, 'camera'); updateSrcField(i, 'camera', this.value); };
     const ppIn = card.querySelector('[data-js="pp"]');

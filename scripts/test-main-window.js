@@ -6,7 +6,7 @@
 //                      destinations it holds (SRC1, DST2...)
 //   the Folder card    the next folder, the counter in it, the template menu
 //   the columns        dragged wider or narrower within their limits
-//   the fills          a card fills with the colour of its phase
+//   the fills          the queue fills; a loaded card shows its outcome
 //
 //   node scripts/test-main-window.js
 //
@@ -26,19 +26,20 @@ const constOf = (name) => {
 // ── The volume list ─────────────────────────────────────────────────────────
 console.log('\nthe volume list');
 {
-  const grid = { innerHTML: '', querySelectorAll: () => [] };
+  const grid = { innerHTML: '', cls: new Set(), querySelectorAll: () => [] };
+  grid.classList = { toggle: (c, v) => v ? grid.cls.add(c) : grid.cls.delete(c) };
   const els = { 'vols-grid': grid, vcnt: { textContent: '' } };
   let saved = 0;
   const c = vm.createContext({
     S: { volumes: [], sources: [], dests: [], filters: { system: false, network: false }, hiddenVolumes: new Set(), showHidden: false,
-         volSort: { by: 'name', dir: 1 }, copying: false, centerView: 'volumes' },
+         volSort: { by: 'name', dir: 1 }, volView: 'list', copying: false, centerView: 'volumes' },
     document: { getElementById: id => els[id] || null },
     window: { ingesto: { platform: 'darwin' } },
     esc, persistPrefs: () => saved++, getVolIcon: (v, isSrc, isDst) => `<i data-ico="${isSrc ? 'src' : isDst ? 'dst' : 'none'}"></i>`,
     fmtSize: b => (b / 1e9).toFixed(1) + ' GB', String, Number, Math, Set, Array,
   });
   vm.runInContext([constOf('VOL_GROUPS'), extractFn(REND, 'volIconSymbol'), extractFn(REND, 'pathContains'), extractFn(REND, 'onVolume'), extractFn(REND, 'volumeOf'),
-    extractFn(REND, 'volBadges'), extractFn(REND, 'setVolSort'), extractFn(REND, 'renderVolumes')].join('\n'), c);
+    extractFn(REND, 'volBadges'), extractFn(REND, 'setVolSort'), extractFn(REND, 'setVolView'), extractFn(REND, 'paintVolView'), extractFn(REND, 'renderVolumes')].join('\n'), c);
   const V = (name, o) => Object.assign({ name, path: '/Volumes/' + name, fsType: 'external', totalSize: 2e12, usedSize: 1e12, freeSize: 1e12, format: 'exFAT' }, o);
   c.S.volumes = [
     // As macOS lists it: /Volumes/Macintosh HD, the disk mounted at "/" (rootPath).
@@ -99,6 +100,17 @@ console.log('\nthe volume list');
   ok(/data-sort="free">FREE<span> ▲<\/span>/.test(grid.innerHTML) && /data-sort="name">NAME<span><\/span>/.test(grid.innerHTML),
      'the arrow is on the column sorted, apart from its name so the name is translated');
 
+  c.setVolView('icons');
+  { const h = grid.innerHTML;
+    ok(c.S.volView === 'icons' && grid.cls.has('vicons') && saved === 3, 'the icons view, kept between launches');
+    const gr = [...h.matchAll(/<div class="vl-group">([A-Z]+)<span>\d+<\/span><\/div><div class="vt-grid">/g)].map(m => m[1]);
+    ok(gr.join() === 'CARDS,DRIVES,NETWORK,SYSTEM', 'tiles grouped as in the list: ' + gr.join());
+    ok(/class="vt vl-row[^"]*"[^>]*>[\s\S]*?>A001<[\s\S]*?tag-src">SRC1</.test(h) && /exFAT · 256\.0 GB/.test(h),
+       'a tile carries the same name, badges, format and capacity');
+    ok(/data-sort="free"/.test(h), 'and the same sort');
+  }
+  c.setVolView('nonsense'); ok(c.S.volView === 'icons', 'an unknown view changes nothing');
+  c.setVolView('list'); ok(!grid.cls.has('vicons') && !/vt-grid/.test(grid.innerHTML), 'back to the list');
   c.S.filters.system = true; c.S.filters.network = true; c.renderVolumes();
   ok(!/Macintosh HD|>NAS</.test(grid.innerHTML) && !/SYSTEM<span>|NETWORK<span>/.test(grid.innerHTML),
      'HIDE SYSTEM and HIDE NETWORK take their volumes and their group out');
@@ -152,8 +164,9 @@ console.log('\nthe Folder card');
   });
   vm.runInContext(['renderFolderCard', 'toggleTemplateMenu', 'closeTemplateMenu', 'openFolderEditor'].map(n => extractFn(REND, n)).join('\n'), c);
   c.renderFolderCard();
-  ok(els['next-folder'].innerHTML === '<button type="button" class="cnt-chip lockable" id="cnt-chip" aria-expanded="false" title="Counter: click to change it">007</button>_A001',
+  ok(els['next-folder'].innerHTML === '<button type="button" class="cnt-chip lockable" id="cnt-chip" title="Counter: click to change it">007</button>_A001',
      'without a card: the folder an A001 card would get, its counter drawn as a button: ' + els['next-folder'].innerHTML);
+  ok(els['cnt-box'].style.display === '', 'the counter has its own row, on screen as long as the template uses it');
   c.S.sources = [{ name: '<B002>' }]; c.renderFolderCard();
   ok(/007<\/button>_&lt;B002&gt;$/.test(els['next-folder'].innerHTML), 'with a card: the folder of the first one, its name as text');
   ok(els['tpl-cur'].textContent === 'Custom' && !('data-i18n-skip' in els['tpl-cur'].attrs), 'a template not saved reads Custom, translated');
@@ -161,11 +174,11 @@ console.log('\nthe Folder card');
   ok(els['tpl-cur'].textContent === 'Shoot' && 'data-i18n-skip' in els['tpl-cur'].attrs, 'a saved one reads its name, never translated');
   ok(locked === 3, 'and the card is locked again each time it is drawn, so it stays locked during an ingest');
   tpl = '{cardname}_{counter}'; c.S.sources = [{ name: 'A007' }]; c.renderFolderCard();
-  ok(els['next-folder'].innerHTML === 'A007_<button type="button" class="cnt-chip lockable" id="cnt-chip" aria-expanded="false" title="Counter: click to change it">007</button>',
+  ok(els['next-folder'].innerHTML === 'A007_<button type="button" class="cnt-chip lockable" id="cnt-chip" title="Counter: click to change it">007</button>',
      'the number is found by its place in the template, not by its digits: A007 keeps its 007, the counter is the last one');
   tpl = '{cardname}'; els['cnt-box'].style.display = ''; c.renderFolderCard();
   ok(!/cnt-chip/.test(els['next-folder'].innerHTML) && els['cnt-box'].style.display === 'none',
-     'a template without the counter has no number to change: no button, the counter closed');
+     'a template without the counter has no number to change: no button, no counter row');
 
   c.toggleTemplateMenu();
   const m = els['tpl-menu'];
@@ -192,12 +205,12 @@ console.log('\nthe buttons of a refusal open what they point at');
   const did = [];
   const field = (id) => ({ scrollIntoView(){}, focus(){ did.push('focus ' + id); }, select(){}, value: '{counter}_{camera}', setSelectionRange(a, b){ did.push('select ' + a + '-' + b); } });
   const c = vm.createContext({ document: { getElementById: id => field(id) },
-    openFolderEditor: on => did.push('editor ' + on), showCounterBox: on => did.push('counter ' + on) });
-  vm.runInContext([extractFn(REND, 'pfEditTemplate'), extractFn(REND, 'pfChangeCounter')].join('\n'), c);
+    openFolderEditor: on => did.push('editor ' + on) });
+  vm.runInContext([extractFn(REND, 'pfEditTemplate'), extractFn(REND, 'pfChangeCounter'), extractFn(REND, 'focusCounter')].join('\n'), c);
   c.pfEditTemplate('{camera}');
   ok(did.join() === 'editor true,focus tpl-raw,select 10-18', 'EDIT TEMPLATE opens the editor, then selects the culprit: ' + did.join());
   did.length = 0; c.pfChangeCounter();
-  ok(did.join() === 'counter true,focus counter-input', 'CHANGE COUNTER opens the counter, then puts the cursor in it: ' + did.join());
+  ok(did.join() === 'focus counter-input', 'CHANGE COUNTER puts the cursor in the counter: ' + did.join());
 }
 
 // ── The columns ─────────────────────────────────────────────────────────────
@@ -223,44 +236,78 @@ console.log('\nthe side columns are resized within their limits');
 }
 
 // ── The fills ───────────────────────────────────────────────────────────────
-console.log('\na card fills with the colour of its phase');
+console.log('\nthe columns of the history are resized within their limits');
+{
+  const card = { props: {}, style: { setProperty(k, v){ card.props[k] = v; } } };
+  const c = vm.createContext({ S: { histCols: { card: 0, drives: 400, date: 10 } }, Math, Object,
+    document: { getElementById: id => id === 'sess-card' ? card : null } });
+  vm.runInContext([constOf('HIST_COL_LIMITS'), extractFn(REND, 'clampHistCol'), extractFn(REND, 'applyHistCols')].join('\n'), c);
+  c.applyHistCols();
+  ok(card.props['--hc-card'] === '' && card.props['--hc-drives'] === '320px' && card.props['--hc-date'] === '60px',
+     'a default column keeps the stylesheet width; the others are held between their limits');
+  ok(/var\(--hc-card,minmax\(60px,140px\)\) minmax\(90px,2fr\) var\(--hc-drives,minmax\(40px,1fr\)\) var\(--hc-date,78px\)/.test(REND),
+     'FOLDER takes what CARD, DRIVES and DATE leave');
+  ok((REND.match(/class="hc-grip" data-col="(card|drives|date)"/g) || []).length === 4 && /class="hc-grip" data-col="drives" data-inv="1"/.test(REND),
+     'CARD, DRIVES and DATE are dragged by the edge of their title; the edge of FOLDER moves DRIVES');
+}
+
+console.log('\nthe queue fills; a loaded card only shows its outcome');
 {
   const mkEl = () => { const kids = []; const o = { kids, cls: new Set(), classList: { toggle(c, v){ v ? o.cls.add(c) : o.cls.delete(c); } },
     querySelector: () => kids[0] || null, prepend: k => kids.unshift(k) }; return o; };
   const fillEl = () => { const f = { style: {}, dataset: {}, cls: new Set(), setAttribute(){}, className: '' };
     f.classList = { add: c => f.cls.add(c), remove: c => f.cls.delete(c) }; return f; };
-  const cards = [mkEl(), mkEl()];
-  const c = vm.createContext({ document: { createElement: fillEl, getElementById: id => ({ 'sic-0': cards[0], 'sic-1': cards[1] })[id] || null },
-    S: { sources: [{ path: '/A' }, { path: '/B' }], tf: { cards: [{ path: '/A', phase: 'verify', d: 0.4 }] } },
+  const els = {};
+  const el = id => (els[id] = els[id] || Object.assign(mkEl(), { hidden: true, textContent: '' }));
+  const c = vm.createContext({ document: { createElement: fillEl, getElementById: el },
+    S: { sources: [{ path: '/A' }, { path: '/B' }, { path: '/C' }],
+         tf: { multi: true, hasV1: true, sizeOnly: false, cards: [
+           { path: '/A', phase: 'verify', d: 0.4, errors: 0, dests: [{ frac: 1, phase: 'done' }, { frac: 0.3, phase: 'verify' }] },
+           { path: '/B', phase: 'queued', d: 0, errors: 0, dests: [{ frac: 0, phase: 'queued' }, { frac: 0, phase: 'queued' }] }] } },
     tfCardDone: x => x.d, Math });
-  vm.runInContext([extractFn(REND, 'setFill'), extractFn(REND, 'fillSourceCards')].join('\n'), c);
+  vm.runInContext(['setFill', 'tfDoneClean', 'sourceOutcome', 'paintSourceOutcome', 'fillSourceCards', 'tfFills'].map(n => extractFn(REND, n)).join('\n'), c);
   const e = mkEl();
   c.setFill(e, 0.25, 'copy');
   const f = e.kids[0];
-  ok(f && f.style.transform === 'scaleX(0.2500)' && f.cls.has('ph-copy'), 'a quarter copied: a quarter of the card, green');
+  ok(f && f.style.transform === 'scaleX(0.2500)' && f.cls.has('ph-copy'), 'a quarter copied: a quarter of the line, green');
   c.setFill(e, 0.5, 'verify');
   ok(e.kids.length === 1 && f.style.transform === 'scaleX(0.5000)' && f.cls.has('ph-verify') && !f.cls.has('ph-copy'),
      'the same layer moves on and changes colour: it slides, nothing is redrawn');
-  c.setFill(e, 7, 'done'); ok(f.style.transform === 'scaleX(1.0000)', 'never past the edge of the card');
+  c.setFill(e, 7, 'done'); ok(f.style.transform === 'scaleX(1.0000)', 'never past the edge');
   c.setFill(e, NaN); ok(f.style.transform === 'scaleX(0.0000)' && f.cls.has('ph-queued'), 'nothing known: empty, waiting');
-  c.fillSourceCards(true);
-  ok(cards[0].kids[0].style.transform === 'scaleX(0.4000)' && cards[0].kids[0].cls.has('ph-verify') && cards[0].cls.has('running'),
-     'a loaded card follows its card in the queue');
-  ok(cards[1].kids[0].style.transform === 'scaleX(0.0000)' && !cards[1].cls.has('running'), 'a card not yet in the queue stays empty');
-  c.fillSourceCards(null);
-  ok(cards[0].kids[0].style.transform === 'scaleX(0.0000)' && !cards[0].cls.has('running'), 'after the ingest the cards go back to their colour');
+
+  c.tfFills();
+  ok(el('tfc-0').kids.length === 0 && el('tfkid-0-0').kids[0].style.transform === 'scaleX(1.0000)' && el('tfkid-0-1').kids[0].cls.has('ph-verify'),
+     'several destinations: each line fills, the card behind them does not');
+  ok(el('sic-0').kids.length === 0 && !el('sic-0').cls.has('end-done') && el('sicend-0').hidden,
+     'a loaded card shows no progress while it is ingested');
+  c.S.tf.multi = false; c.S.tf.cards[0].dests = [c.S.tf.cards[0].dests[1]]; c.tfFills();
+  ok(el('tfc-0').kids[0].style.transform === 'scaleX(0.4000)', 'one destination: the card is the only bar and fills');
+
+  c.S.tf.cards[0].phase = 'done'; c.S.tf.cards[1].phase = 'done'; c.S.tf.cards[1].errors = 2; c.tfFills();
+  ok(el('sic-0').cls.has('end-done') && el('sicend-0').textContent === 'VERIFIED' && !el('sicend-0').hidden, 'finished clean: green, VERIFIED');
+  ok(el('sic-1').cls.has('end-err') && el('sicend-1').textContent === 'FAILED', 'finished with errors: red, FAILED');
+  ok(!el('sic-2').cls.has('end-done') && !el('sic-2').cls.has('end-err'), 'a card not in the run is left as it is');
+  c.S.tf.hasV1 = false; c.tfFills();
+  ok(el('sicend-0').textContent === 'COPIED', 'in FAST nothing was read back: COPIED, never VERIFIED');
+  c.S.tf.hasV1 = true; c.S.tf.sizeOnly = true; c.tfFills();
+  ok(el('sicend-0').textContent === 'COPIED', 'nor in SIZE CHECK');
+  c.S.tf = null; c.fillSourceCards();
+  ok(el('sic-0').cls.has('end-done') && el('sic-1').cls.has('end-err'), 'the outcome stays once the queue is gone, until the card is removed');
+  c.S.tf = { multi: true, hasV1: true, cards: [{ path: '/A', phase: 'copy', d: 0.1, errors: 0, dests: [] }] }; c.fillSourceCards();
+  ok(!el('sic-0').cls.has('end-done') && el('sicend-0').hidden && el('sic-1').cls.has('end-err'),
+     'a card put into a new run loses its previous outcome; the others keep theirs');
   {
-    let reset = 'not called', view = null;
+    let view = null;
     const t = vm.createContext({ S: { tf: {}, _tfSig: 'x', centerView: 'transfers' }, document: { getElementById: () => ({ classList: { remove(){} } }) },
-      fillSourceCards: on => { reset = on; }, applyCenterView: () => { view = t.S.centerView; } });
+      applyCenterView: () => { view = t.S.centerView; } });
     vm.runInContext(extractFn(REND, 'tfExit'), t);
     t.tfExit();
-    ok(reset === null && view === 'volumes' && t.S.tf === null, 'the end of an ingest empties the cards and gives the column back');
+    ok(view === 'volumes' && t.S.tf === null, 'the end of an ingest gives the column back');
   }
   ok(/\.fillbar\{position:absolute;inset:0;transform-origin:left center;transform:scaleX\(0\);[^}]*transition:transform \.2s linear/.test(REND),
      'the layer glides between two progress events');
-  ok(/\.src-info-card\{position:relative;overflow:hidden;\}/.test(REND) && /\.tf-card,\.tf-kid\{position:relative;overflow:hidden;\}/.test(REND),
-     'and stays inside its card, in the Sources column and in the queue');
+  ok(/\.tf-card,\.tf-kid\{position:relative;overflow:hidden;\}/.test(REND), 'and stays inside its card or line');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -121,8 +121,6 @@ document.addEventListener('keydown', (e) => {
   const sno = document.getElementById('save-name-overlay');
   const ins = document.getElementById('ins-menu');
   if((sno && sno.style.display === 'flex') || (ins && ins.classList.contains('on'))) return;
-  const box = document.getElementById('cnt-box');
-  if(box && box.style.display !== 'none'){ e.preventDefault(); showCounterBox(false); return; }
   const menu = document.getElementById('tpl-menu');
   if(menu && menu.classList.contains('open')){ e.preventDefault(); closeTemplateMenu(); return; }
   const ed = document.getElementById('dst-setup');

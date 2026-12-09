@@ -90,6 +90,10 @@
 <button class="ctab" id="tab-hist" role="tab" aria-selected="false">History<span class="ctab-n" id="hcnt"></span></button>
 </div>
 <div class="vh-tools" id="vh-tools">
+<div class="vv-sw" role="group" aria-label="View of the volumes">
+<button class="vv-btn on" id="vv-list" aria-pressed="true" aria-label="List" title="List"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg></button>
+<button class="vv-btn" id="vv-icons" aria-pressed="false" aria-label="Icons" title="Icons"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></button>
+</div>
 <button class="pillbtn" id="fb-system">HIDE SYSTEM</button>
 <button class="pillbtn" id="fb-network">HIDE NETWORK</button>
 <button class="pillbtn" aria-label="Show or hide the volumes you have hidden" id="fb-showhidden" data-tip="Show/hide volumes you've manually hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
@@ -134,7 +138,7 @@
     <button class="mini-btn" id="sess-open">Open report</button>
     <button class="mini-btn" id="sess-export">Export</button>
   </div>
-  <div class="sess-cols" aria-hidden="true"><span></span><span></span><span>#</span><span>CARD</span><span>FOLDER</span><span>DRIVES</span><span>DATE</span><span>RESULT</span><span></span></div>
+  <div class="sess-cols" aria-hidden="true"><span></span><span></span><span>#</span><span class="hc">CARD<i class="hc-grip" data-col="card"></i></span><span class="hc">FOLDER<i class="hc-grip" data-col="drives" data-inv="1"></i></span><span class="hc">DRIVES<i class="hc-grip" data-col="drives"></i></span><span class="hc">DATE<i class="hc-grip" data-col="date"></i></span><span>RESULT</span><span></span></div>
   <div class="sess-list scroll" id="sess-list"></div>
   <div class="sess-ft">One list: what this computer ingested, and what the connected drives say was ingested on them. A drive name in grey is not connected.</div>
 </div>
@@ -164,12 +168,12 @@
 <div class="panel panel-right" id="panel-right">
 <div class="panel-hd"><div class="hd-dot dst"></div><h2 class="dst-h">Destinations</h2><span class="hd-n" id="dst-count"></span></div>
 <div data-js="dst-scroll" class="panel-scroll">
-<div class="zone-list lockable" id="dst-list"></div>
 <div class="drop-zone dst-z lockable dz-empty" id="dst-zone">
 <svg class="dz-ico" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 13h18"/><path d="M7 16h.01M10 16h.01"/></svg>
 <span class="dz-hint" id="dst-hint">Drop a destination drive</span>
 <button data-js="browse-folder-dst" class="dz-browse">Browse</button>
 </div>
+<div class="zone-list lockable" id="dst-list"></div>
 </div>
 <!-- What the next card will be called, set once per shoot: the template in a
      menu, the counter in the name. Edit opens the template editor in place. -->
@@ -179,6 +183,7 @@
 <div class="fc-lbl">Next card goes to</div>
 <div class="fc-name" id="next-folder"></div>
 <div class="cnt-box lockable" id="cnt-box" style="display:none;">
+<span class="cnt-lbl">Counter</span>
 <button data-js="counter-minus" class="counter-pm" aria-label="Lower the counter" title="Lower the counter">−</button>
 <input class="counter-val" id="counter-input" type="text" inputmode="numeric" aria-label="Counter" value="001">
 <button data-js="counter-plus" class="counter-pm" aria-label="Raise the counter" title="Raise the counter">+</button>

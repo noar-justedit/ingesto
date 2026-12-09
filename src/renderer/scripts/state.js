@@ -59,6 +59,8 @@ const S = {
   historyPurgeDays:30,
   centerTab:'vols',         // 'vols' or 'hist': the tab of the centre column. NEVER saved
   volSort:{ by:'name', dir:1 },   // the volume list: 'name' or 'free', 1 or -1
+  volView:'list',                  // the volumes as a 'list' or as 'icons'
+  histCols:{ card:0, drives:0, date:0 },   // history column widths in px, 0 = default
   colWidths:{ left:0, right:0 },  // the side columns, in px; 0 = the width the window gives (layout.js)
   volumes:[], sources:[], dests:[],
   kioskMode:false, kioskPin:'',

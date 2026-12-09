@@ -174,14 +174,15 @@ Three columns: what you copy, what is happening, where it goes.
 - Clips are counted per format (a RED clip is its `.RDC` folder, an ARRIRAW
   clip its folder of frames, proxies are left out); a format ingesto does not
   know shows no clip figure rather than a wrong one.
-- During an ingest each card fills with the colour of its phase: green while
-  it is copied, blue while it is verified.
+- During an ingest the progress is in the queue (centre). A card turns
+  **green** once it is done (VERIFIED, or COPIED in FAST and SIZE CHECK) and
+  **red** if it failed, until it is removed.
 
 **Volumes and History** (centre, two tabs)
 
 - **Volumes**: SD cards, drives, network shares and the system disk, grouped
-  by kind. Click **NAME** or **FREE** to sort; a second click turns the order
-  round. Each volume shows its format (APFS, exFAT, NTFS...) and capacity, its
+  by kind, as a **list** or as **icons** (the two buttons beside the filters).
+  Click **NAME** or **FREE** to sort; a second click turns the order round. Each volume shows its format (APFS, exFAT, NTFS...) and capacity, its
   free space, and the numbers of the cards and destinations it holds (SRC1,
   DST2...).
 - **History**: one list of every card ingested, from two sources: what this
@@ -191,7 +192,8 @@ Three columns: what you copy, what is happening, where it goes.
   card known from both is listed once, with every drive it went to; a drive
   name in grey is not connected, and a card only a drive knows, ingested on
   another computer, is tagged so. The folder button of a line shows that
-  card's folder in the Finder or the Explorer. **Export** writes one report
+  card's folder in the Finder or the Explorer. Drag the edge of a column title
+  (CARD, DRIVES, DATE) to resize it; double-click to reset. **Export** writes one report
   for a period (HTML, CSV, JSON). In Settings, **Ingest History** switches
   this computer's history off, deletes it, or purges what is older than a
   number of days when ingesto starts (off by default).
@@ -206,7 +208,9 @@ Three columns: what you copy, what is happening, where it goes.
   the reports on the drives are never touched. The list stays cleared after a
   restart, and **Show it again** brings the hidden lines back.
 - During an ingest the column shows the **ingest queue**, with one progress
-  bar, and only it. The tabs come back when the ingest ends.
+  bar, and only it. Each card fills as it is copied (green) and verified
+  (blue); with several destinations, each destination fills on its own line.
+  The tabs come back when the ingest ends.
 - **Filters** (Volumes tab): hide System and/or Network volumes, or manually
   hide a given volume (right-click → Hide Volume)
 - **Eject** (right-click a card or drive → **Eject**): unmounts it without
@@ -220,8 +224,10 @@ Three columns: what you copy, what is happening, where it goes.
 
 - Each destination lists **the folders it will create**, one per card of the
   batch: the drive in grey, the new folder in green.
-- The **Folder** card, above START, shows the folder the next card will get.
-  Click its number for **−**, **+** and **Auto** (the counter). **Template**
+- Each destination is a card of its own; drop another drive in the zone at
+  the top of the column.
+- The **Folder** card, above START, shows the folder the next card will get,
+  and the **counter** on its own row: **−**, the number, **+**, **Auto**. **Template**
   opens the four saved templates, each with the structure it writes.
 - **Edit** opens the template editor in the same column: the preview first,
   then the structure, built from the **Insert** menu (the card, the date,

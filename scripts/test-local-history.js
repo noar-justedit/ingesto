@@ -163,6 +163,8 @@ const file = path.join(userData, LH.FILE_NAME);
     ok(/<span class="sess-drv on" data-i18n-skip>RAID<\/span>/.test(html) && /<span class="sess-drv" data-i18n-skip title="Not connected">SHUTTLE<\/span>/.test(html),
        'a drive that is not connected is greyed, and says so in a hint the translation reaches');
     ok((html.match(/class="sess-other"/g) || []).length === 1, 'the card ingested on another computer is tagged, and only it');
+    ok(/<span class="sess-drv sess-more" data-i18n-skip title="RAID">\+1<\/span>/.test(html),
+       'past the first drive, a line says how many more, and its hint names them: the line keeps its height');
     ok(els['hcnt'].textContent === '3', 'the tab counts the lines');
     ok(/^2 hidden, show again$/.test((sum.match(/<button class="sess-restore">([^<]*)</) || [])[1] || ''), 'and the lines cleared can be shown again: ' + sum);
     ok(/^3 cards · 1 GB · since 02\.11\.2026/.test(sum), 'the summary says how far back the history goes: ' + sum);

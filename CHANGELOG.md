@@ -2,6 +2,30 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.19.0 (2026-12-09)
+Changed
+- During an ingest, a card going to several destinations no longer fills
+  behind them: each destination line fills on its own, the card keeps its
+  figure and its state. A card going to one destination fills itself.
+- The Sources column no longer shows the progress, which is in the queue
+  beside it. A card turns green when it is done (VERIFIED, or COPIED in FAST
+  and SIZE CHECK) and red when it failed, and stays so until it is removed.
+- Each destination is a card of its own, and the drop zone of the
+  Destinations column is at the top, as in Sources.
+- Copy mode: the selected button is framed in the colour of its mode.
+- The counter has its own row in the Folder card, always on screen when the
+  template uses it: −, the number, +, Auto.
+- Volumes: two views, a list (by default) and icons, with the same groups and
+  sort. The choice is kept.
+- History: the CARD, DRIVES and DATE columns can be resized by dragging the
+  edge of their title (double-click resets); the widths are kept. A card
+  written to several drives shows the first one and "+2", so its line keeps
+  its height.
+
+Fixed
+- With several cards in the queue, a card could be squeezed and its last
+  destination cut off.
+
 ## 2.18.0 (2026-12-09)
 Changed
 - A lighter main window, with every function kept.

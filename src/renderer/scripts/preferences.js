@@ -102,6 +102,8 @@ const SETTINGS = [
   // The window of this computer: how the volumes are sorted, how wide the two
   // side columns are (layout.js clamps them to what the window can hold).
   { key:'volSort', cat:null, valid: v => isPlainObject(v) && (v.by === 'name' || v.by === 'free') && (v.dir === 1 || v.dir === -1) },
+  { key:'volView', cat:null, valid: v => v === 'list' || v === 'icons' },
+  { key:'histCols', cat:null, valid: v => isPlainObject(v) && ['card','drives','date'].every(k => Number.isFinite(v[k]) && v[k] >= 0 && v[k] <= 2000) },
   { key:'colWidths', cat:null, valid: v => isPlainObject(v) && Number.isFinite(v.left) && Number.isFinite(v.right) },
 ];
 

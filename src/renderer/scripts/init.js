@@ -75,7 +75,7 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   // long as the app is open: quitting always gets you out, and entering kiosk
   // again asks for a fresh PIN.
   showSettings();
-  bindColSplits(); applyColWidths();
+  bindColSplits(); applyColWidths(); bindHistCols(); applyHistCols(); paintVolView();
   bindModeDetails();
   applyCenterView();
 

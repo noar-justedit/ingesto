@@ -483,10 +483,8 @@ function pfEditTemplate(token){
   }
 }
 function pfChangeCounter(){
-  // The counter is in the Folder card, behind its number (2.18.0).
-  showCounterBox(true);
-  const inp=document.getElementById('counter-input');
-  if(inp){ inp.scrollIntoView({block:'center'}); inp.focus(); inp.select(); }
+  // The counter is in the Folder card (2.18.0).
+  focusCounter();
 }
 function pfShowSources(){
   const z=document.getElementById('src-zone');

@@ -124,6 +124,20 @@ function setVolSort(by){
   persistPrefs();
   renderVolumes();
 }
+// The view of the volumes, list or icons, kept between launches.
+function setVolView(view){
+  if(view !== 'list' && view !== 'icons') return;
+  S.volView = view;
+  paintVolView();
+  persistPrefs();
+  renderVolumes();
+}
+function paintVolView(){
+  for(const [id, v] of [['vv-list', 'list'], ['vv-icons', 'icons']]){
+    const b = document.getElementById(id);
+    if(b){ b.classList.toggle('on', v === S.volView); b.setAttribute('aria-pressed', v === S.volView ? 'true' : 'false'); }
+  }
+}
 function renderVolumes(){
   // While the queue is on screen the volume list is hidden; a mount event
   // must not repaint it underneath.
@@ -146,6 +160,7 @@ function renderVolumes(){
   const sorted = shown.slice().sort((a, b) => { const ka = key(a), kb = key(b);
     return dir * (ka < kb ? -1 : ka > kb ? 1 : String(a.name).localeCompare(String(b.name))); });
   const arrow = c => by === c ? (dir > 0 ? ' ▲' : ' ▼') : '';
+  const icons = S.volView === 'icons';
   const row = (v) => {
     const pct=v.totalSize>0?Math.min(100,v.usedSize/v.totalSize*100).toFixed(0):0;
     const isHidden=S.hiddenVolumes.has(v.path);
@@ -158,6 +173,13 @@ function renderVolumes(){
     // (it comes from an attacker-controllable volume label). The row only
     // carries an index; the real path is bound below via addEventListener, so
     // a hostile name like `a');runHook(...)//` is just text, never code.
+    if(icons) return `<div class="vt vl-row${isHidden?' vl-hidden':''}${v.isSystem?' vl-sys':''}" draggable="true" data-vi="${shown.indexOf(v)}">
+      <div class="vt-ico">${getVolIcon(v, isSrc, isDst, 44)}</div>
+      <div class="vl-n vt-n" data-i18n-skip title="${esc(v.name)}">${esc(v.name)}</div>
+      <div class="vt-tags">${volBadges(v)}${isHidden?'<span class="vl-tag tag-hidden">HIDDEN</span>':''}</div>
+      <div class="vl-meta" data-i18n-skip>${esc(meta)}</div>
+      <div class="vl-free"><span>${v.unresponsive ? '-' : esc(fmtSize(v.freeSize))}</span><div class="vl-bar"><i style="width:${pct}%"></i></div></div>
+    </div>`;
     return `<div class="vl-row${isHidden?' vl-hidden':''}${v.isSystem?' vl-sys':''}" draggable="true" data-vi="${shown.indexOf(v)}">
       <div class="vl-ico">${getVolIcon(v, isSrc, isDst, 18)}</div>
       <div class="vl-main"><div class="vl-name"><span class="vl-n" data-i18n-skip title="${esc(v.name)}">${esc(v.name)}</span>${volBadges(v)}${isHidden?'<span class="vl-tag tag-hidden">HIDDEN</span>':''}</div>
@@ -165,10 +187,15 @@ function renderVolumes(){
       <div class="vl-free"><span>${v.unresponsive ? '-' : esc(fmtSize(v.freeSize))}</span><div class="vl-bar"><i style="width:${pct}%"></i></div></div>
     </div>`;
   };
+  // Two views of the same volumes, groups and order: a list (by default) and
+  // tiles. The sort buttons are the same in both.
+  grid.classList.toggle('vicons', icons);
   grid.innerHTML = `<div class="vl-head"><span></span><button type="button" data-sort="name">NAME<span>${arrow("name")}</span></button><button type="button" data-sort="free">FREE<span>${arrow("free")}</span></button></div>`
     + VOL_GROUPS.map(([sym, label]) => {
         const g = sorted.filter(v => volIconSymbol(v) === sym);
-        return g.length ? `<div class="vl-group">${label}<span>${g.length}</span></div>` + g.map(row).join('') : '';
+        if(!g.length) return '';
+        const items = g.map(row).join('');
+        return `<div class="vl-group">${label}<span>${g.length}</span></div>` + (icons ? `<div class="vt-grid">${items}</div>` : items);
       }).join('');
   grid.querySelectorAll('.vl-head button').forEach(b => { b.onclick = () => setVolSort(b.dataset.sort); });
   // Bind handlers with the path captured in a closure — no inline JS, no

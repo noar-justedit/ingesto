@@ -240,7 +240,6 @@ console.log('\nEscape closes the window that only informs');
     const c = vm.createContext({ document: { addEventListener: (t, f) => { if (t === 'keydown') handler = f; },
         getElementById: (id) => els[id] || null },
       closeTemplateMenu: () => { closed.push('menu'); menuOpen = false; },
-      showCounterBox: (on) => { closed.push('counter'); els['cnt-box'].style.display = on ? '' : 'none'; },
       openFolderEditor: (on) => { closed.push('editor:' + on); els['dst-setup'].style.display = 'none'; },
       proWarnCancel(){}, hideCounterInfo(){}, hideDrInfo(){}, closeVerifyResult(){}, closeSettings(){} });
     vm.runInContext(blk, c);
@@ -254,11 +253,9 @@ console.log('\nEscape closes the window that only informs');
     ok(closed.length === 0 && els['dst-setup'].style.display === '',
        'Escape in a window or a menu over the editor closes that one only, never the editor behind it');
     delete els['save-name-overlay'];
-    els['cnt-box'] = { style: { display: '' } };
-    press(); ok(closed.join() === 'counter', 'Escape closes the counter first');
-    press(); ok(closed.join() === 'counter,menu', 'then the template menu');
-    press(); ok(closed.join() === 'counter,menu,editor:false', 'then the template editor');
-    press(); ok(closed.length === 3, 'and then nothing more');
+    press(); ok(closed.join() === 'menu', 'Escape closes the template menu first');
+    press(); ok(closed.join() === 'menu,editor:false', 'then the template editor');
+    press(); ok(closed.length === 2, 'and then nothing more');
   }
   ok(!blk.includes("'sum-ov'") && !blk.includes("'pf-ov'"),
      'the summary and a refusal are left to their own buttons, they carry a decision');
@@ -861,7 +858,7 @@ console.log('\nthe main window of 2.18.0: what is set once per shoot sits in one
     ok(!/^[^}]*[^-]height:/.test(rule), 'a title row is never given a fixed height: it grows with what it holds'); }
   ok(/#refresh-btn\{padding:5px 6px;/.test(CSS) && /#refresh-btn \.rfr-ico svg\{width:17px;height:17px;\}/.test(CSS),
      'the refresh button is 28 px high, the height of the row, so the rows stay aligned');
-  ok(/<div class="vh-tools" id="vh-tools">\s*<button class="pillbtn" id="fb-system">[\s\S]*?id="refresh-btn"[\s\S]*?<\/button>\s*<\/div>/.test(REND) &&
+  ok(/<div class="vh-tools" id="vh-tools">\s*<div class="vv-sw"[\s\S]*?<\/div>\s*<button class="pillbtn" id="fb-system">[\s\S]*?id="refresh-btn"[\s\S]*?<\/button>\s*<\/div>/.test(REND) &&
      /#vols-hd \.vh-tools\{display:flex;align-items:center;gap:9px;margin-left:auto;\}/.test(CSS),
      'the volume tools wrap as one group, at the right, never one icon alone');
   ok(/<div class="ctabs" id="ctabs" role="tablist">\s*<button class="ctab on" id="tab-vols" role="tab" aria-selected="true">Volumes<span class="ctab-n" id="vcnt">-<\/span><\/button>\s*<button class="ctab" id="tab-hist" role="tab" aria-selected="false">History<span class="ctab-n" id="hcnt"><\/span><\/button>/.test(REND),

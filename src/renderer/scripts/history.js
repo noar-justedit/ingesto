@@ -222,7 +222,13 @@ function renderSessionLog(rows){
       const readBack = !['m-fast','m-sizecheck','m-verified'].includes(r.modeClass);
       const state=cls==='r-err'?'FAILED':(cls==='r-suspect'?'SUSPECT':(readBack?'VERIFIED':'COPIED'));
       // The drive names are the user's and never translated; grey = not connected.
-      const drives=row.drives.map(d=>`<span class="sess-drv${d.present?' on':''}" data-i18n-skip${d.present?'':' title="Not connected"'}>${esc(d.name)}</span>`).join('');
+      // The first drive by name, then "+2" for the others: three names do not
+      // fit a line, and a line must keep its height. The hint of "+2" names
+      // them; the details of the line list them all.
+      const chip=d=>`<span class="sess-drv${d.present?' on':''}" data-i18n-skip${d.present?'':' title="Not connected"'}>${esc(d.name)}</span>`;
+      const more=row.drives.slice(1);
+      const drives=(row.drives.length?chip(row.drives[0]):'')
+        +(more.length?`<span class="sess-drv sess-more" data-i18n-skip title="${esc(more.map(d=>d.name).join(', '))}">+${more.length}</span>`:'');
       const opened = _sessOpen.has(historyKey(r));
       return `<div class="sess-item${opened?' open':''}"><div class="sess-row" role="button" tabindex="0" data-i="${idx}"
         aria-expanded="${opened?'true':'false'}" aria-label="Details of ${esc(r.card||'')}">
@@ -336,8 +342,7 @@ function tfEnter(){
 function tfExit(){
   S.tf = null; S._tfSig = '';
   const st = document.getElementById('tf-stats');  if(st) st.classList.remove('on');
-  // The cards of the source column go back to their colour.
-  try{ fillSourceCards(null); }catch(_){}
+  // The cards of the source column keep their outcome (fillSourceCards).
   // Back to the tab that was open. Set here and only here: nothing else may
   // take the queue off screen while a run is going.
   S.centerView = 'volumes';

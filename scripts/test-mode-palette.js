@@ -33,7 +33,7 @@ const WANT = {
   pro:    { name: 'PRO',        token: '--pro'    },
 };
 // The rule that colours the selected button of a mode (2.18.0: its name, in
-// the colour of the mode, on a raised button).
+// the colour of the mode, its name and a frame).
 const onRule = (k) => { const m = REND.match(new RegExp('^\\.mbtn\\.mb-' + k + '\\.on\\{([^}]*)\\}', 'm')); return m ? m[1] : null; };
 
 console.log('\nthe COPY MODE buttons');
@@ -44,7 +44,7 @@ for (const k of Object.keys(WANT)) {
   ok(new RegExp('class="mbtn mb-' + k + '[^"]*" id="mode-' + k + '"[^>]*>' + w.name + '<span class="m-inf" data-mode="' + k + '"').test(REND),
      `the ${k} button reads "${w.name}" and carries its (i)`);
   const r = onRule(k);
-  ok(!!r && new RegExp('color:var\\(' + w.token + '\\)').test(r), `selected, ${w.name} is ${w.token} (${(r || '').trim()})`);
+  ok(!!r && new RegExp('color:var\\(' + w.token + '\\);box-shadow:inset 0 0 0 1\\.5px var\\(' + w.token + '\\)').test(r), `selected, ${w.name} and its frame are ${w.token} (${(r || '').trim()})`);
 }
 
 console.log('\nthe end-of-ingest window uses the same four colours');

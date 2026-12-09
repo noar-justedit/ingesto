@@ -364,7 +364,7 @@ function tfGlobal(){
   return { frac, phase: cur, left, bytes, eta };
 }
 
-// The fill of a card, in the queue and in the Sources column (2.18.0): a
+// The fill of a card or of a destination line in the queue (2.18.0): a
 // layer behind the card, as wide as the card has gone, in the colour of its
 // phase. It is scaled rather than redrawn, so the browser slides it from one
 // event to the next instead of jumping. `el`: the card; `phase`: the phase of
@@ -378,15 +378,30 @@ function setFill(el, frac, phase){
   const ph = 'ph-' + (phase || 'queued');
   if(f.dataset.ph !== ph){ if(f.dataset.ph) f.classList.remove(f.dataset.ph); f.classList.add(ph); f.dataset.ph = ph; }
 }
-// The cards of the Sources column follow their card in the queue. `on`
-// false: the ingest is over, they go back to their colour.
-function fillSourceCards(on){
+// The cards of the Sources column do not show the progress: the queue, beside
+// them, does. A card only takes its outcome once its work is over, and keeps
+// it until it is removed: green when it can be handed back (VERIFIED, or
+// COPIED in a mode that reads nothing back), red when it failed. A card that
+// goes into a new run loses its previous outcome.
+function sourceOutcome(c){
+  if(c.phase !== 'done' && c.phase !== 'err') return null;
+  if(!tfDoneClean(c)) return { kind:'err', label:'FAILED' };
+  return { kind:'done', label: S.tf && S.tf.hasV1 && !S.tf.sizeOnly ? 'VERIFIED' : 'COPIED' };
+}
+function fillSourceCards(){
   S.sources.forEach((src, i) => {
-    const el = document.getElementById(`sic-${i}`); if(!el) return;
-    const c = on && S.tf ? S.tf.cards.find(x => x.path === src.path) : null;
-    el.classList.toggle('running', !!c);
-    setFill(el, c ? tfCardDone(c) : 0, c ? c.phase : 'queued');
+    const c = S.tf ? S.tf.cards.find(x => x.path === src.path) : null;
+    if(c) src._end = sourceOutcome(c);
+    paintSourceOutcome(i);
   });
+}
+function paintSourceOutcome(i){
+  const el = document.getElementById(`sic-${i}`); if(!el) return;
+  const end = S.sources[i] && S.sources[i]._end;
+  el.classList.toggle('end-done', !!end && end.kind === 'done');
+  el.classList.toggle('end-err',  !!end && end.kind === 'err');
+  const tag = document.getElementById(`sicend-${i}`);
+  if(tag){ tag.hidden = !end; tag.textContent = end ? end.label : ''; }
 }
 
 // A finished card shows a tick rather than "100%" — the figure has served its
@@ -472,10 +487,13 @@ function tfRender(){
 function tfFills(){
   if(!S.tf) return;
   S.tf.cards.forEach((c,i) => {
-    setFill(document.getElementById(`tfc-${i}`), tfCardDone(c), c.phase);
+    // With several destinations each of them has its own line and its own
+    // fill; the card keeps its figure and its state, not a second fill behind
+    // the lines. With one destination the card is the only bar.
+    if(!S.tf.multi) setFill(document.getElementById(`tfc-${i}`), tfCardDone(c), c.phase);
     c.dests.forEach((x,j) => setFill(document.getElementById(`tfkid-${i}-${j}`), x.frac, x.phase));
   });
-  fillSourceCards(true);
+  fillSourceCards();
 }
 
 // Cheap path: move the fills and refresh the labels, no DOM rebuild.

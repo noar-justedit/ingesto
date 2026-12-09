@@ -823,6 +823,9 @@ window.INGESTO_LANG_FR = {
     "Raise the counter": "Augmenter le compteur",
     "Remove from the template": "Retirer du modèle",
     /* 2.18.0: the lighter main window */
+    "List": "Liste",
+    "Icons": "Icônes",
+    "View of the volumes": "Affichage des volumes",
     "Insert or drop a card": "Insérez ou déposez une carte",
     "+ Insert or drop another card": "+ Insérez ou déposez une autre carte",
     "Drop a destination drive": "Déposez un disque de destination",

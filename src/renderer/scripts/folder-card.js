@@ -2,8 +2,8 @@
 // The Folder card, at the bottom of the Destinations column
 // ═══════════════════════════════════════════════════════
 // What the next card will be called, and the two things that decide it, set
-// once per shoot: the template, chosen in a menu, and the counter, in the
-// name itself (a click on the number opens −, + and Auto). Edit opens the
+// once per shoot: the template, chosen in a menu, and the counter, on its
+// own row (−, the number, +, Auto), its number marked in the name. Edit opens the
 // template editor (#dst-setup) over the column, at its width.
 
 // The folder the next card will get: the first loaded card's, or a card
@@ -22,15 +22,14 @@ function renderFolderCard(){
   const at = marked.indexOf(MARK);
   const path = marked.split(MARK).join(n) || '-';
   el.innerHTML = at < 0 ? esc(path)
-    : esc(path.slice(0, at)) + `<button type="button" class="cnt-chip lockable" id="cnt-chip" aria-expanded="false" title="Counter: click to change it">${esc(n)}</button>` + esc(path.slice(at + n.length));
+    : esc(path.slice(0, at)) + `<button type="button" class="cnt-chip lockable" id="cnt-chip" title="Counter: click to change it">${esc(n)}</button>` + esc(path.slice(at + n.length));
+  // The counter is always on screen when the template uses it: its own row,
+  // −, the number, +, Auto. The number in the name is marked, and a click on
+  // it goes to the field. Without {counter} there is no number to change.
   const chip = document.getElementById('cnt-chip');
   const box = document.getElementById('cnt-box');
-  if(chip && box){
-    chip.setAttribute('aria-expanded', box.style.display === 'none' ? 'false' : 'true');
-    chip.onclick = (e) => { e.stopPropagation(); showCounterBox(box.style.display === 'none'); };
-  }
-  // Without the counter in the template, there is no number to change.
-  if(box && at < 0) box.style.display = 'none';
+  if(box) box.style.display = at < 0 ? 'none' : '';
+  if(chip) chip.onclick = (e) => { e.stopPropagation(); focusCounter(); };
   const cur = document.getElementById('tpl-cur');
   if(cur){
     const p = S.presets[S.activePreset];
@@ -71,17 +70,11 @@ function closeTemplateMenu(){
   const sel = document.getElementById('tpl-sel'); if(sel) sel.setAttribute('aria-expanded', 'false');
 }
 document.addEventListener('click', (e) => { if(!e.target.closest || !e.target.closest('#tpl-menu')) closeTemplateMenu(); });
-// −, + and Auto, under the folder name. Opened by the number, closed by it
-// again, by Escape or by a click elsewhere.
-function showCounterBox(on){
-  const box = document.getElementById('cnt-box'); if(!box) return;
-  box.style.display = on ? '' : 'none';
-  const chip = document.getElementById('cnt-chip'); if(chip) chip.setAttribute('aria-expanded', on ? 'true' : 'false');
+// The cursor in the counter, its number selected.
+function focusCounter(){
+  const inp = document.getElementById('counter-input');
+  if(inp){ inp.scrollIntoView({block:'center'}); inp.focus(); inp.select(); }
 }
-document.addEventListener('click', (e) => {
-  const box = document.getElementById('cnt-box');
-  if(box && box.style.display !== 'none' && e.target.closest && !e.target.closest('#cnt-box')) showCounterBox(false);
-});
 // The template editor, over the Destinations column.
 function openFolderEditor(on){
   const ed = document.getElementById('dst-setup'); if(!ed) return;

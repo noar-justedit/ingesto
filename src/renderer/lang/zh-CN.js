@@ -764,6 +764,9 @@ window.INGESTO_LANG_ZH_CN = {
     "Raise the counter": "编号加一",
     "Remove from the template": "从模板中移除",
     /* 2.18.0: the lighter main window */
+    "List": "列表",
+    "Icons": "图标",
+    "View of the volumes": "卷的显示方式",
     "Insert or drop a card": "插入或拖入一张卡",
     "+ Insert or drop another card": "+ 插入或拖入另一张卡",
     "Drop a destination drive": "拖入一个目标磁盘",

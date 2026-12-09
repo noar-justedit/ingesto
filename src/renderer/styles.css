@@ -1586,12 +1586,18 @@ body.col-resizing *{cursor:col-resize !important;}
 /* The formatting bar of the notes appears while they are being written. */
 .src-info-card .mdn-tb{display:none;}
 .src-info-card .mdn:focus-within .mdn-tb{display:flex;}
-/* During an ingest a card fills with the colour of its phase (setFill). */
-.src-info-card.running .src-info-chevron,.src-info-card.running .sic-rm{visibility:hidden;}
-.src-info-card > *:not(.fillbar){position:relative;z-index:1;}
+/* Once its ingest is over a card shows the outcome until it is removed:
+   green, it can be handed back; red, it failed (paintSourceOutcome). */
+.src-info-card{transition:background-color .4s;}
+.src-info-card.end-done{background:#173126;}
+.src-info-card.end-err{background:#3a1b1e;}
+.sic-end{flex:0 0 auto;margin-top:2px;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;}
+.sic-end[hidden]{display:none;}
+.end-done .sic-end{color:var(--green);background:#35c98b26;}
+.end-err .sic-end{color:var(--red);background:#f2555a26;}
 
-/* The fill of a card: a layer as wide as the card has gone. Scaled, so it
-   glides between two progress events. */
+/* The fill of a card or a destination line in the queue: a layer as wide as
+   it has gone. Scaled, so it glides between two progress events. */
 .fillbar{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);pointer-events:none;z-index:0;
   background:transparent;transition:transform .2s linear,background-color .4s;}
 .fillbar.ph-copy,.fillbar.ph-copied{background:#35c98b2e;}
@@ -1644,13 +1650,20 @@ body.col-resizing *{cursor:col-resize !important;}
 .vl-bar i{display:block;height:100%;background:var(--text3);}
 
 /* History: one list. */
-.sess-cols,.sess-row{display:grid;grid-template-columns:10px 15px 34px minmax(60px,140px) minmax(90px,2fr) minmax(40px,1fr) 78px 66px 22px;gap:10px;align-items:center;}
+/* CARD, DRIVES and DATE take the widths dragged on their titles (layout.js,
+   --hc-*); FOLDER takes what is left. */
+.sess-cols,.sess-row{display:grid;grid-template-columns:10px 15px 34px var(--hc-card,minmax(60px,140px)) minmax(90px,2fr) var(--hc-drives,minmax(40px,1fr)) var(--hc-date,78px) 66px 22px;gap:10px;align-items:center;}
+.sess-cols > .hc{position:relative;overflow:visible;}
+.hc-grip{position:absolute;top:-4px;bottom:0;right:-7px;width:8px;cursor:col-resize;z-index:2;}
+.hc-grip::after{content:'';position:absolute;top:2px;bottom:2px;left:3px;width:2px;border-radius:1px;background:rgba(255,255,255,.10);}
+.hc-grip:hover::after,.hc-grip.drag::after{background:rgba(255,255,255,.35);}
 .sess-cols{padding:0 12px 6px;font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--text3);}
-.sess-cols > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sess-cols > span{white-space:nowrap;text-overflow:ellipsis;}
 /* A narrow centre column drops the drives from the line: they stay in its
    details (DESTINATIONS), where nothing is cut. */
 @container center (max-width:640px){
-  .sess-cols,.sess-row{grid-template-columns:10px 15px 34px minmax(60px,120px) minmax(70px,1fr) 78px 66px 22px;}
+  .sess-cols,.sess-row{grid-template-columns:10px 15px 34px var(--hc-card,minmax(60px,120px)) minmax(70px,1fr) var(--hc-date,78px) 66px 22px;}
+  .sess-cols > span:nth-child(5) .hc-grip{display:none;}
   .sess-cols > span:nth-child(6),.sess-row > .sess-drives{display:none;}
 }
 .sess-row > *{min-width:0;}
@@ -1661,8 +1674,8 @@ body.col-resizing *{cursor:col-resize !important;}
    (translated) side by side. */
 .sess-fcell{display:flex;align-items:center;gap:6px;min-width:0;}
 .sess-other{flex:0 0 auto;white-space:nowrap;font-family:var(--font);font-size:10px;color:var(--blue);background:#4d90f01f;border-radius:4px;padding:1px 5px;}
-.sess-drives{display:flex;gap:5px;flex-wrap:wrap;}
-.sess-drv{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;background:var(--card);color:var(--text3);opacity:.65;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sess-drives{display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden;}
+.sess-drv{flex:0 1 auto;min-width:0;font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;background:var(--card);color:var(--text3);opacity:.65;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sess-drv.on{color:var(--text2);opacity:1;}
 .sess-date{font-family:var(--mono);font-size:11px;color:var(--text3);white-space:nowrap;}
 .sess-state{justify-self:end;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;}
@@ -1674,17 +1687,18 @@ body.col-resizing *{cursor:col-resize !important;}
 .modes-row .mbtn{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;border-radius:8px;background:transparent;
   font-size:12.5px;font-weight:700;letter-spacing:.04em;color:var(--text3);border:none;min-width:0;white-space:nowrap;}
 .modes-row .mbtn:hover{background:transparent;color:var(--text2);}
-.modes-row .mbtn.on{background:var(--card);}
-/* The selected mode: the colour of its name on a raised button, no frame.
+/* The selected mode: its name and a frame in the colour of the mode, on a
+   raised button.
    Green and red belong to the RESULT of a transfer (it worked / it failed);
    the modes take the rest, and the scale means something: FAST grey = no
    check, SIZE CHECK blue = partial check, SECURE orange = contents verified,
    PRO violet = verified and the card read back. SIZE CHECK is not green: the
    mode that does NOT check contents must not wear the colour of "verified". */
-.mbtn.mb-fast.on{color:var(--grey);}
-.mbtn.mb-normal.on{color:var(--blue);}
-.mbtn.mb-slow.on{color:var(--orange);}
-.mbtn.mb-pro.on{color:var(--pro);}
+.modes-row .mbtn.on{background:var(--card);}
+.mbtn.mb-fast.on{color:var(--grey);box-shadow:inset 0 0 0 1.5px var(--grey);}
+.mbtn.mb-normal.on{color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);}
+.mbtn.mb-slow.on{color:var(--orange);box-shadow:inset 0 0 0 1.5px var(--orange);}
+.mbtn.mb-pro.on{color:var(--pro);box-shadow:inset 0 0 0 1.5px var(--pro);}
 .m-inf{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;font-size:9.5px;font-weight:800;
   font-family:Georgia,serif;font-style:italic;letter-spacing:0;color:var(--text3);box-shadow:inset 0 0 0 1.2px currentColor;cursor:help;}
 .m-inf:hover,.m-inf:focus{color:var(--text);outline:none;}
@@ -1709,8 +1723,10 @@ body.col-resizing *{cursor:col-resize !important;}
 .cnt-chip{font-family:var(--mono);font-size:12.5px;color:var(--text);background:var(--card);border:none;border-radius:5px;padding:0 5px;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);cursor:pointer;}
 .cnt-chip:hover{box-shadow:inset 0 0 0 1px var(--green);}
-.cnt-box{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap;}
-.cnt-box .counter-val{width:64px;text-align:center;}
+.cnt-box{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap;}
+.cnt-lbl{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;margin-right:auto;}
+.cnt-box .counter-val{width:74px;height:34px;text-align:center;font-family:var(--mono);font-size:18px;font-weight:700;color:var(--text);}
+.cnt-box .counter-pm{width:30px;height:30px;}
 #counter-max-info{font-family:var(--mono);font-size:10.5px;color:var(--text3);}
 .fc-row{display:flex;gap:8px;margin-top:10px;position:relative;}
 .tpl-sel{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--ins);border-radius:9px;padding:8px 11px;cursor:pointer;}
@@ -1737,7 +1753,7 @@ body.col-resizing *{cursor:col-resize !important;}
 .fs-editor .tpl-section,.fs-editor .memory-list{background:transparent;padding:0;}
 .fs-editor .tpl-hd{justify-content:flex-start;margin:8px 0 0;}
 .fs-editor .tpl-preview{background:var(--ins);border-radius:11px;padding:11px 12px;font-size:13px;overflow-wrap:anywhere;}
-/* The queue cards and their destinations fill the same way. */
+/* The layer stays inside its card or line. */
 .tf-card,.tf-kid{position:relative;overflow:hidden;}
 .tf-card > *:not(.fillbar),.tf-kid > *:not(.fillbar){position:relative;z-index:1;}
 /* On Windows and Linux a click on a volume opens its menu (bindWinVolClick). */
@@ -1746,3 +1762,25 @@ body.win32 .vl-row, body.linux .vl-row{cursor:pointer;}
 .fs-editor .tpl-ins{color:var(--text2);}
 .fs-editor .tpl-ins:hover{color:var(--text);}
 .fs-editor .ins-menu{top:calc(100% + 4px);}
+/* Each destination is a card of its own, like a loaded card: the list is
+   not a card around them. */
+#dst-list:not(:empty){background:transparent;padding:0;gap:10px;}
+#dst-list .zi.zi-dst{background:var(--card) !important;border-radius:14px;padding:12px 13px;}
+/* The queue cards keep their height: the list scrolls, a card is never cut. */
+.tf-card{flex-shrink:0;}
+/* The two views of the volumes. */
+.vv-sw{display:flex;gap:2px;background:var(--ins);border-radius:8px;padding:2px;}
+.vv-btn{background:transparent;border:none;color:var(--text3);border-radius:6px;padding:4px 6px;display:flex;cursor:pointer;}
+.vv-btn:hover{color:var(--text2);}
+.vv-btn.on{background:var(--card);color:var(--text);}
+.vt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+#vols-grid.vicons .vl-head{grid-template-columns:auto auto 1fr;justify-content:start;}
+#vols-grid.vicons .vl-head > span{display:none;}
+.vl-row.vt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px 11px;text-align:center;min-height:150px;}
+.vt-ico{height:44px;display:flex;align-items:center;justify-content:center;}
+.vt-n{font-size:13.5px;font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.3;}
+.vt-tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;min-height:0;}
+.vt-tags:empty{display:none;}
+.vl-row.vt .vl-meta{margin-top:0;max-width:100%;}
+.vl-row.vt .vl-free{width:100%;margin-top:auto;text-align:center;}
+.sess-drv.sess-more{flex:0 0 auto;opacity:1;color:var(--text2);}
