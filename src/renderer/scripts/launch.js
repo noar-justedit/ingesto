@@ -126,8 +126,10 @@ function folderKey(name){
 const tplSegments = (t) => window.IngestoShared.templateSegments(t);
 const tplLeaf     = (t) => window.IngestoShared.templateLeaf(t);
 
-function folderPathFromTemplate(src, i, refDate){
-  return resolveTplSegs(buildTplStr(), src, i, refDate);
+// `counterText`, optional, is written in place of the counter (the Folder
+// card uses it to find where the counter lands in the name).
+function folderPathFromTemplate(src, i, refDate, counterText){
+  return resolveTplSegs(buildTplStr(), src, i, refDate, counterText);
 }
 // The card's OWN folder, resolved from the LAST template level alone. Asking
 // the full path for it would not do: an empty last level disappears from the
@@ -141,11 +143,11 @@ function leafNameFromTemplate(src, i, refDate){
 // counter is the one the run will use; an operator, camera or profile not set
 // on the card comes from the Copy Info fields; the folder-name rule follows
 // the language (nameRule()).
-function resolveTplSegs(tplStr, src, i, refDate){
+function resolveTplSegs(tplStr, src, i, refDate, counterText){
   const D = S.copyDefaults;
   return window.IngestoShared.buildFolderSegments(tplStr, {
     name:      src.name,
-    counter:   padCounter((S.counter||1)+i),
+    counter:   counterText != null ? counterText : padCounter((S.counter||1)+i),
     cameraman: src.operator || D.operator,
     camera:    src.camera   || D.camera,
     pp:        profileOf(src, D.pp),
@@ -470,6 +472,8 @@ function showRefusal(spec){
 // A refusal that only says "fix the template" leaves the operator hunting for
 // the template. These put the cursor on it.
 function pfEditTemplate(token){
+  // The template is in its editor, over the Destinations column (2.18.0).
+  openFolderEditor(true);
   const box=document.getElementById('tpl-box'); if(box) box.scrollIntoView({block:'center'});
   const raw=document.getElementById('tpl-raw');
   if(raw){
@@ -479,6 +483,8 @@ function pfEditTemplate(token){
   }
 }
 function pfChangeCounter(){
+  // The counter is in the Folder card, behind its number (2.18.0).
+  showCounterBox(true);
   const inp=document.getElementById('counter-input');
   if(inp){ inp.scrollIntoView({block:'center'}); inp.focus(); inp.select(); }
 }

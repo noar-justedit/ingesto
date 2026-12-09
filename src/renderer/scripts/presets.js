@@ -29,6 +29,7 @@ function normPresets(arr, legacy){
 }
 function renderPresets(){
   setTimeout(applyIngestLock,0);
+  renderFolderCard();   // the name of the template in use
   const list = document.getElementById('presets-row');
   list.innerHTML = S.presets.map((p, i) => {
     const isActive = i === S.activePreset;
@@ -92,8 +93,8 @@ function markForced(i, field){
   const src = S.sources[i]; if(!src) return;
   src._forced = src._forced || {};
   src._forced[field] = true;
-  const lbl = document.querySelector(`#sic-${i} .sif-grid > div:nth-child(2) .sif-label`);
-  if(lbl && !/>M</.test(lbl.innerHTML)) lbl.innerHTML = 'CAMERA' + MARK_M;
+  const lbl = document.getElementById(`siflbl-cam-${i}`);
+  if(lbl && !/>M</.test(lbl.innerHTML)) lbl.innerHTML = 'Camera' + MARK_M;
 }
 
 // Escape closes the window that is open. Only the windows that merely inform,
@@ -104,7 +105,6 @@ const ESC_CLOSERS = [
   ['pro-warn-ov',     () => proWarnCancel()],
   ['counter-info-ov', () => hideCounterInfo()],
   ['dr-info-ov',      () => hideDrInfo()],
-  ['modes-info-ov',   () => hideModesInfo()],
   ['verify-result-ov',() => closeVerifyResult()],
   ['settings-ov',     () => closeSettings()],
 ];
@@ -114,6 +114,19 @@ document.addEventListener('keydown', (e) => {
     const el = document.getElementById(id);
     if(el && el.classList.contains('open')){ e.preventDefault(); try{ close(); }catch(_){} return; }
   }
+  // Then what opens inside the Folder card: its menu, then its editor. Not
+  // while a window or a menu of its own is open over it (a confirmation, the
+  // name of a template, the Insert menu): Escape closes that one, and only it.
+  if(e.defaultPrevented) return;
+  const sno = document.getElementById('save-name-overlay');
+  const ins = document.getElementById('ins-menu');
+  if((sno && sno.style.display === 'flex') || (ins && ins.classList.contains('on'))) return;
+  const box = document.getElementById('cnt-box');
+  if(box && box.style.display !== 'none'){ e.preventDefault(); showCounterBox(false); return; }
+  const menu = document.getElementById('tpl-menu');
+  if(menu && menu.classList.contains('open')){ e.preventDefault(); closeTemplateMenu(); return; }
+  const ed = document.getElementById('dst-setup');
+  if(ed && ed.style.display !== 'none'){ e.preventDefault(); openFolderEditor(false); }
 });
 
 function slotClick(i){
@@ -215,5 +228,5 @@ function snoConfirm(){
 // Enter key confirms
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.getElementById('save-name-overlay').style.display==='flex') snoConfirm();
-  if(e.key==='Escape'&&document.getElementById('save-name-overlay').style.display==='flex') snoCancel();
+  if(e.key==='Escape'&&document.getElementById('save-name-overlay').style.display==='flex'){ e.preventDefault(); snoCancel(); }
 });

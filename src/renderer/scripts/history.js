@@ -1,16 +1,17 @@
 // ═══════════════════════════════════════════════════════
-// Ingest history: on the drives, and on this computer
+// Ingest history: one list, from the drives and from this computer
 // ═══════════════════════════════════════════════════════
-// The centre column holds more than the volumes, or it would sit empty as
-// soon as they are listed. It carries the history, in one of two views:
-//   Drives    what was ingested on the destinations currently loaded, READ
-//             BACK from the reports written on those drives: it survives a
-//             restart, and a drive that arrives from another machine brings
-//             its history with it.
-//   Computer  what THIS computer ingested, kept in its own data folder
-//             (local-history.js): it stays when a drive is erased or
-//             unplugged. Recorded only while S.historyLocal is on.
-// Nothing here is kept in memory.
+// The History tab of the centre column shows ONE list, made of two sources:
+//   this computer  what THIS computer ingested, kept in its own data folder
+//                  (local-history.js): it stays when a drive is erased or
+//                  unplugged. Recorded only while S.historyLocal is on.
+//   the drives     what the reports written on the destinations loaded say
+//                  was ingested on them, here or on another computer. Read
+//                  back from the drives: it survives a restart, and a drive
+//                  that arrives from another machine brings its history.
+// A card known from both is listed once (historyKey). Each line says on
+// which drives the card is, the ones not connected in grey, and "other
+// computer" when only a drive knows it. Nothing here is kept in memory.
 let _sessBusy = false, _sessAgain = false;
 let _sessRows = [];   // what is on screen right now, so Clear hides exactly that
 // One line of the history, identified by what the report records about it.
@@ -18,15 +19,14 @@ let _sessRows = [];   // what is on screen right now, so Clear hides exactly tha
 // shoot make another key.
 function historyKey(r){ return [r && r.n, r && r.card, r && r.date].map(x => String(x == null ? '' : x)).join('|'); }
 // Clearing the history hides the lines currently listed. It deletes nothing:
-// the history is read from the INGESTO_report files on the destinations, which
-// are the record handed to the client, and the app has no business erasing
-// them. The hidden keys are kept in the preferences so a cleared history stays
-// cleared after a restart, and the empty state offers to show it again.
+// the reports on the destinations are the record handed to the client, and
+// the history of this computer is deleted from Settings only. The hidden keys
+// are kept in the preferences so a cleared history stays cleared after a
+// restart, and the list offers to show them again.
 async function clearIngestHistory(){
-  if(historyViewNow() === 'computer') return deleteLocalHistory();
   if(!_sessRows.length) return;
   if(!await askConfirm({ title: tr('Clear the ingest history?'),
-                         paragraphs: [tr('The lines are only hidden in ingesto. The reports on the drives are kept, untouched.')],
+                         paragraphs: [tr('The lines are only hidden in ingesto. The reports on the drives and the history of this computer are kept.')],
                          action: tr('Clear history') })) return;
   const keep = Array.isArray(S.historyHidden) ? S.historyHidden : [];
   const add = _sessRows.map(row => historyKey(row.rec));
@@ -63,25 +63,51 @@ async function keepLocalHistory(built){
   try{ ok = await window.ingesto.historyLocalAppend(built.newRecs.map(rec => ({ ts, rec, dests }))); }catch(_){ ok = false; }
   if(ok === false) showToast('This ingest could not be added to the history kept on this computer. The reports on the drives are not affected.', 'warn', 9000);
 }
-// Which view is shown. Without a destination there is no drive to read, so
-// the view is the computer's, whatever was chosen.
-function historyViewNow(){ return (S.historyView === 'computer' || !S.dests.length) ? 'computer' : 'drives'; }
-function setHistoryView(v){
-  if(v !== 'drives' && v !== 'computer') return;
-  S.historyView = v;
-  refreshSessionLog();
+// "08.12.2026 18:37", the date a report records, as a time in ms (NaN when it
+// is not one).
+function recDateMs(s){
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/.exec(String(s||''));
+  return m ? new Date(+m[3], +m[2]-1, +m[1], +(m[4]||0), +(m[5]||0)).getTime() : NaN;
 }
-// The entries of the computer's history, as rows of the list. A card whose
-// folder is still on one of its drives can be opened there; one whose drives
-// were erased or unplugged keeps its line and says so.
-function localHistoryRows(entries){
-  return (Array.isArray(entries) ? entries : []).map(e => {
-    const here = e.dests.filter(d => d.present);
-    return { rec: e.rec, ts: e.ts, local: true,
-             drives: e.dests.map(d => d.name || d.path),
-             gone: here.length === 0,
-             destPath: here.length ? here[0].path : '' };
-  }).sort((a,b) => b.ts - a.ts);
+// The one list. `local`: the entries of this computer ({ ts, rec, dests:[{name,
+// path, present}] }). `drives`: what each destination's report holds
+// ([{ dest:{name,path}, records:[...] }]). A line:
+//   { rec, ts, local, other, drives:[{ name, path, present }], destPath }
+// `other`: known from a drive only, while this computer keeps its history and
+// has kept it since before that ingest; it was made on another computer.
+function mergeHistory(local, drives, hidden, keepsLocal){
+  const byKey = new Map();
+  const addDrive = (row, d) => {
+    const at = row.drives.find(x => x.path === d.path);
+    if(at) at.present = at.present || d.present; else row.drives.push(d);
+  };
+  for(const e of (Array.isArray(local) ? local : [])){
+    if(!e || !e.rec) continue;
+    const k = historyKey(e.rec);
+    if(byKey.has(k)) continue;
+    byKey.set(k, { rec: e.rec, ts: e.ts, local: true, other: false,
+                   drives: (e.dests||[]).map(d => ({ name: d.name || d.path, path: d.path, present: !!d.present })) });
+  }
+  for(const { dest, records } of (Array.isArray(drives) ? drives : [])){
+    for(const r of (Array.isArray(records) ? records : [])){
+      const k = historyKey(r);
+      const d = { name: dest.name || dest.path, path: dest.path, present: true };
+      const row = byKey.get(k);
+      if(row){
+        addDrive(row, d);
+        // A card that failed on ANY destination is a card that failed.
+        if(r.rclass === 'r-err' && row.rec.rclass !== 'r-err') row.rec = r;
+      } else byKey.set(k, { rec: r, ts: recDateMs(r.date), local: false, other: false, drives: [d] });
+    }
+  }
+  const since = Math.min(...[...byKey.values()].filter(x => x.local).map(x => x.ts));
+  const hid = new Set(Array.isArray(hidden) ? hidden : []);
+  return [...byKey.values()]
+    .filter(row => !hid.has(historyKey(row.rec)))
+    .map(row => Object.assign(row, {
+      other: !row.local && !!keepsLocal && Number.isFinite(since) && Number.isFinite(row.ts) && row.ts >= since,
+      destPath: (row.drives.find(d => d.present) || {}).path || '' }))
+    .sort((a, b) => (Number.isFinite(b.ts) ? b.ts : -Infinity) - (Number.isFinite(a.ts) ? a.ts : -Infinity));
 }
 async function refreshSessionLog(){
   const card = document.getElementById('sess-card');
@@ -94,51 +120,17 @@ async function refreshSessionLog(){
   if(_sessBusy){ _sessAgain = true; return; }
   _sessBusy = true;
   try{
-    const view = historyViewNow();
-    if(view === 'computer'){
-      let entries = [];
-      try{ entries = await window.ingesto.historyLocalRead(); }catch(_){ entries = []; }
-      const rows = localHistoryRows(entries);
-      // Without a destination and with nothing kept, there is nothing to
-      // show: the window stays as light as it opens.
-      if(!dests.length && !rows.length){ card.style.display='none'; return; }
-      _sessRows = rows;
-      renderHistoryChoice(view);
-      renderSessionLog(rows);
-      card.style.display='flex';
-      return;
-    }
-    renderHistoryChoice(view);
-    // Each destination answers with the records of ITS report. The same card
-    // written to two drives appears once, with both drive names beside it.
-    const byKey = new Map();
+    let local = [];
+    try{ local = await window.ingesto.historyLocalRead(); }catch(_){ local = []; }
+    const drives = [];
     for(const d of dests){
       let res=null;
       try{ res = await window.ingesto.reportRead(d.path); }catch(_){ res=null; }
-      if(!res || res.unreadable || !Array.isArray(res.records)) continue;
-      for(const r of res.records){
-        const key = String(r.n||'') + '\u0000' + String(r.card||'');
-        const prev = byKey.get(key);
-        if(prev){
-          prev.drives.push(d.name||d.path);
-          // A card that failed on ANY destination is a card that failed.
-          if(r.rclass==='r-err' || prev.rec.rclass==='r-err'){
-            prev.rec = (r.rclass==='r-err') ? r : prev.rec;
-          }
-        }else{
-          byKey.set(key, { rec:r, drives:[d.name||d.path], destPath:d.path });
-        }
-      }
+      if(res && !res.unreadable && Array.isArray(res.records)) drives.push({ dest: d, records: res.records });
     }
-    // Lines cleared by the operator are hidden here, and only here: the reports
-    // on the drives are the archival record and are never touched.
-    const hidden = new Set(Array.isArray(S.historyHidden) ? S.historyHidden : []);
-    const rows=[...byKey.values()]
-      .filter(row => !hidden.has(historyKey(row.rec)))
-      .sort((a,b)=>String(b.rec.n||'').localeCompare(String(a.rec.n||'')));
+    const rows = mergeHistory(local, drives, S.historyHidden, S.historyLocal);
     _sessRows = rows;
     renderSessionLog(rows);
-    card.style.display='flex';
   } finally {
     _sessBusy = false;
     if(_sessAgain){ _sessAgain = false; refreshSessionLog(); }
@@ -170,7 +162,7 @@ function sessDetails(row){
     + cell('COPY SPEED', speed?esc(fmtSpd(speed)):'-')
     + cell('MODE', esc(r.mode||'-'))
     + (phases?cell('PHASES', esc(phases), true):'')
-    + cell('DESTINATIONS', esc(row.drives.join(', ')), true, true)
+    + cell('DESTINATIONS', esc(row.drives.map(d => d.name).join(', ')), true, true)
     + (who?cell('OPERATOR · CAMERA · PROFILE', esc(who), true, true):'')
     + (r.note?cell('NOTE', `<div class="md-note">${mdToHtml(r.note)}</div>`, true, true):'')
     + (r.rclass==='r-err'||r.rclass==='r-suspect'?cell('RESULT', esc(r.result||''), true):'')
@@ -181,93 +173,72 @@ function fmtDay(ts){
   const d=new Date(ts), p=x=>String(x).padStart(2,'0');
   return isNaN(d) ? '-' : `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`;
 }
-// The two choices beside the title, the line under the list and the eraser
-// follow the view shown.
-function renderHistoryChoice(view){
-  document.querySelectorAll('#sess-card .ss-opt').forEach(b => {
-    const on = b.dataset.v === view;
-    b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
-    // Without a destination there is no drive to read.
-    if(b.dataset.v === 'drives') b.disabled = !S.dests.length;
-  });
-  const fd=document.getElementById('sess-ft-drives'), fc=document.getElementById('sess-ft-computer');
-  if(fd) fd.style.display = view === 'computer' ? 'none' : '';
-  if(fc) fc.style.display = view === 'computer' ? '' : 'none';
-  const clr=document.getElementById('sess-clear');
-  if(clr){
-    const t = view === 'computer' ? 'Delete the history kept on this computer' : 'Clear the history (the reports on the drives are kept)';
-    clr.title = t; clr.setAttribute('aria-label', view === 'computer' ? t : 'Clear the ingest history');
-  }
-}
 const SESS_ICON = {
   'r-ok':      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#35c98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M20 6 9 17l-5-5"/></svg>',
   'r-err':     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f2555a" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg>',
   'r-suspect': '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f2a03d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>',
 };
+// The date of a line, short: "08.12 18:37" this year, the full date otherwise.
+function sessDate(row){
+  const d = new Date(row.ts), p = x => String(x).padStart(2,'0');
+  if(!Number.isFinite(row.ts) || isNaN(d)) return String(row.rec.date || '-');
+  const day = `${p(d.getDate())}.${p(d.getMonth()+1)}`;
+  return (d.getFullYear() === new Date().getFullYear() ? day : `${day}.${d.getFullYear()}`) + ` ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 function renderSessionLog(rows){
   const list=document.getElementById('sess-list');
   const sum=document.getElementById('sess-sum');
   if(!list) return;
-  const clr=document.getElementById('sess-clear');
-  if(clr) clr.disabled = !rows.length;
-  const local = historyViewNow() === 'computer';
-  if(!rows.length && local){
-    list.innerHTML = `<div class="sess-empty">${S.historyLocal
-      ? 'Nothing has been ingested on this computer yet.'
-      : 'The history is not kept on this computer. It can be switched on in Settings.'}</div>`;
-    if(sum) sum.textContent='';
-    return;
-  }
+  const hc=document.getElementById('hcnt'); if(hc) hc.textContent = rows.length ? String(rows.length) : '';
+  const clr=document.getElementById('sess-clear'); if(clr) clr.disabled = !rows.length;
+  const open=document.getElementById('sess-open'); if(open) open.style.display = S.dests.length ? '' : 'none';
+  const exp=document.getElementById('sess-export'); if(exp) exp.disabled = !rows.some(r => Number.isFinite(r.ts));
+  // "Show it again" lives here, not in the empty state only: plug a second
+  // drive that has its own history and the list is not empty any more, while
+  // the first drive's lines would stay hidden for ever.
+  const hiddenN = (Array.isArray(S.historyHidden) ? S.historyHidden : []).length;
+  const restore = hiddenN ? ` · <button class="sess-restore">${esc(trf('{n} hidden, show again', { n: hiddenN }))}</button>` : '';
   if(!rows.length){
+    let msg = S.historyLocal || S.dests.length ? 'Nothing has been ingested yet.' : 'The history is not kept on this computer. It can be switched on in Settings.';
     if(S.historyClearedAt){
       const d=new Date(S.historyClearedAt), p=x=>String(x).padStart(2,'0');
-      const when=isNaN(d)?'':` on ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} at ${p(d.getHours())}:${p(d.getMinutes())}`;
-      list.innerHTML=`<div class="sess-empty">History cleared${when}. The reports on the drives are untouched.`+
-        `<button class="sess-restore">Show again</button></div>`;
-      list.querySelector('.sess-restore').onclick = function(){ restoreIngestHistory(); };
-    } else {
-      list.innerHTML='<div class="sess-empty">Nothing has been ingested on these destinations yet.</div>';
+      msg = isNaN(d) ? tr('History cleared.')
+        : trf('History cleared on {date} at {time}.', { date: `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` });
     }
-    if(sum) sum.textContent='';
-    return;
+    list.innerHTML = `<div class="sess-empty">${esc(msg)}</div>`;
+    if(sum) sum.innerHTML = restore ? restore.replace(/^ · /, '') : '';
+  } else {
+    const bytes=rows.reduce((a,r)=>a+(Number(r.rec.bytes)||0),0);
+    const first=rows.filter(r=>Number.isFinite(r.ts)).map(r=>r.ts);
+    const since = first.length ? ` · since ${fmtDay(Math.min(...first))}` : '';
+    if(sum) sum.innerHTML = esc(`${rows.length} card${rows.length>1?'s':''} · ${fmtSize(bytes)}${since}`) + restore;
+    list.innerHTML=rows.map((row,idx)=>{
+      const r=row.rec;
+      const cls=['r-ok','r-err','r-suspect'].includes(r.rclass)?r.rclass:'r-ok';
+      const col=cls==='r-err'?'#f2555a':(cls==='r-suspect'?'#f2a03d':'#35c98b');
+      // "VERIFIED" only for a mode that read the copy back (SECURE, PRO). A
+      // FAST or SIZE CHECK line that went fine is COPIED: VERIFIED here would
+      // contradict its own details, which say "not verified".
+      const readBack = !['m-fast','m-sizecheck','m-verified'].includes(r.modeClass);
+      const state=cls==='r-err'?'FAILED':(cls==='r-suspect'?'SUSPECT':(readBack?'VERIFIED':'COPIED'));
+      // The drive names are the user's and never translated; grey = not connected.
+      const drives=row.drives.map(d=>`<span class="sess-drv${d.present?' on':''}" data-i18n-skip${d.present?'':' title="Not connected"'}>${esc(d.name)}</span>`).join('');
+      const opened = _sessOpen.has(historyKey(r));
+      return `<div class="sess-item${opened?' open':''}"><div class="sess-row" role="button" tabindex="0" data-i="${idx}"
+        aria-expanded="${opened?'true':'false'}" aria-label="Details of ${esc(r.card||'')}">
+        <svg class="sess-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        ${SESS_ICON[cls]}
+        <span class="sess-n">${esc(r.n||'')}</span>
+        <span class="sess-name" data-i18n-skip>${esc(r.card||'')}</span>
+        <span class="sess-fcell"><span class="sess-folder" data-i18n-skip>${esc(r.folder||r.card||'')}</span>${row.other?'<span class="sess-other" title="Found in the report of a connected drive: ingested on another computer">other computer</span>':''}</span>
+        <span class="sess-drives">${drives}</span>
+        <span class="sess-date">${esc(sessDate(row))}</span>
+        <span class="sess-state" style="color:${col};background:${col}26;">${state}</span>
+        ${row.destPath ? `<button class="sess-rev" data-i="${idx}" aria-label="Reveal ${esc(r.card||'')} on the destination" title="Reveal on the destination"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>` : '<span class="sess-rev-off"></span>'}
+      </div>${sessDetails(row)}</div>`;
+    }).join('');
   }
-  const bytes=rows.reduce((a,r)=>a+(Number(r.rec.bytes)||0),0);
-  // "Show it again" lives here too, not in the empty state only. Plug a second
-  // drive that has its own history and the list is not empty any more: the way
-  // back would disappear while the first drive's lines stayed hidden for ever.
-  const hiddenN = local ? 0 : (Array.isArray(S.historyHidden) ? S.historyHidden : []).length;
-  // The computer's history says how far back it goes: that is what an export
-  // of a whole shoot is checked against.
-  const since = local ? ` · since ${fmtDay(rows[rows.length-1].ts)}` : '';
-  if(sum) sum.innerHTML = esc(`${rows.length} card${rows.length>1?'s':''} · ${fmtSize(bytes)}${since}`)
-    + (hiddenN ? ` · <button class="sess-restore">${hiddenN} hidden, show again</button>` : '');
   { const rb = sum && sum.querySelector('.sess-restore'); if(rb) rb.onclick = function(){ restoreIngestHistory(); }; }
-  list.innerHTML=rows.map((row,idx)=>{
-    const r=row.rec;
-    const cls=['r-ok','r-err','r-suspect'].includes(r.rclass)?r.rclass:'r-ok';
-    const col=cls==='r-err'?'#f2555a':(cls==='r-suspect'?'#f2a03d':'#35c98b');
-    // "VERIFIED" only for a mode that read the copy back (SECURE, PRO). A
-    // FAST or SIZE CHECK line that went fine is COPIED: VERIFIED here would
-    // contradict its own details, which say "not verified".
-    const readBack = !['m-fast','m-sizecheck','m-verified'].includes(r.modeClass);
-    const state=cls==='r-err'?'FAILED':(cls==='r-suspect'?'SUSPECT':(readBack?'VERIFIED':'COPIED'));
-    // Two drives is the common case and reads better as a count; one drive is
-    // named, because knowing WHICH one is the useful part. The name is the
-    // user's and never translated; the hint on the box around it is ours.
-    const drives=row.drives.length>1?`${row.drives.length} drives`:`<span data-i18n-skip>${esc(row.drives[0]||'')}</span>`;
-    const open = _sessOpen.has(historyKey(r));
-    return `<div class="sess-item${open?' open':''}"><div class="sess-row" role="button" tabindex="0" data-i="${idx}"
-      aria-expanded="${open?'true':'false'}" aria-label="Details of ${esc(r.card||'')}">
-      <svg class="sess-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-      ${SESS_ICON[cls]}
-      <span class="sess-n">${esc(r.n||'')}</span>
-      <span class="sess-name">${esc(r.card||'')}</span>
-      <span class="sess-folder">${esc(r.folder||r.card||'')}</span>
-      <span class="sess-drives${row.gone?' gone':''}"${row.gone?` title="Not on a connected drive any more"`:''}>${drives}</span>
-      <span style="font-size:9px;font-weight:700;letter-spacing:.06em;color:${col};background:${col}26;padding:2px 6px;border-radius:4px;flex-shrink:0;">${state}</span>
-      ${row.gone ? '<span class="sess-rev-off"></span>' : `<button class="sess-rev" data-i="${idx}" aria-label="Reveal ${esc(r.card||'')} on the destination" title="Reveal on the destination"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></button>`}
-    </div>${sessDetails(row)}</div>`;
-  }).join('');
   // A click on the line, or Enter / Space, opens its details. The reveal
   // button keeps its own job.
   list.querySelectorAll('.sess-row').forEach(el=>{
@@ -298,26 +269,36 @@ function renderSessionLog(rows){
   });
 }
 
+// The centre column: the Volumes tab, the History tab, or, during an ingest,
+// the queue (setCenterView).
+function setCenterTab(t){
+  if(t !== 'vols' && t !== 'hist') return;
+  S.centerTab = t;
+  applyCenterView();
+  if(t === 'hist') refreshSessionLog();
+}
 function setCenterView(v){
   S.centerView = v;
-  const onTf = (v === 'transfers') && S.copying;
+  applyCenterView();
+}
+function applyCenterView(){
+  const onTf = (S.centerView === 'transfers') && S.copying;
+  const hist = S.centerTab === 'hist';
   document.getElementById('tf-list').classList.toggle('on', onTf);
-  // The queue takes the whole column. Left under it, the ingest history would
-  // squeeze three cards and their destinations into a 200-pixel window.
+  // The queue takes the whole column, with its own progress bar in place of
+  // the tabs.
   document.body.classList.toggle('tf-on', onTf);
-  document.getElementById('vols-grid').style.display = onTf ? 'none' : '';
-  // During an ingest the heading is the one beside the ring — INGEST QUEUE (N).
-  // Keeping "Transfers" here as well would repeat the same word twice in 20
-  // pixels.
-  { const ct = document.getElementById('center-title');
-    ct.textContent = 'Mounted Volumes';
-    ct.style.display = onTf ? 'none' : ''; }
-  { const vc = document.getElementById('vcnt');
-    if(vc) vc.style.display = onTf ? 'none' : ''; }
-  ['fb-system','fb-network','fb-showhidden','refresh-btn','vcnt-hidden'].forEach(id => {
-    const el = document.getElementById(id); if(el) el.style.display = onTf ? 'none' : '';
-  });
-  if(onTf) tfPaint(); else renderVolumes();
+  const show = (id, on) => { const el = document.getElementById(id); if(el) el.style.display = on ? '' : 'none'; };
+  show('ctabs', !onTf);
+  show('vh-tools', !onTf && !hist);
+  show('vols-grid', !onTf && !hist);
+  show('sess-card', !onTf && hist);
+  show('tf-head', onTf);
+  for(const [id, on] of [['tab-vols', !hist], ['tab-hist', hist]]){
+    const b = document.getElementById(id); if(!b) continue;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  if(onTf) tfPaint(); else if(!hist) renderVolumes();
 }
 
 // Sources and Destinations are locked for the whole ingest. The engine works
@@ -348,25 +329,19 @@ function applyIngestLock(){
 
 function tfEnter(){
   tfInit();
-  document.getElementById('tf-ring').style.display = '';
   document.getElementById('tf-stats').classList.add('on');
   setCenterView('transfers');
 }
 
 function tfExit(){
-  S.tf = null; S._tfSig = ''; S.centerView = 'volumes';
-  const rg = document.getElementById('tf-ring');   if(rg) rg.style.display = 'none';
+  S.tf = null; S._tfSig = '';
   const st = document.getElementById('tf-stats');  if(st) st.classList.remove('on');
-  const tl = document.getElementById('tf-list');   if(tl) tl.classList.remove('on');
-  document.body.classList.remove('tf-on');
-  const vg = document.getElementById('vols-grid'); if(vg) vg.style.display = '';
-  const ct = document.getElementById('center-title');
-  if(ct){ ct.textContent = 'Mounted Volumes'; ct.style.display = ''; }
-  const vc = document.getElementById('vcnt'); if(vc) vc.style.display = '';
-  ['fb-system','fb-network','fb-showhidden','refresh-btn'].forEach(id => {
-    const el = document.getElementById(id); if(el) el.style.display = '';
-  });
-  renderVolumes();
+  // The cards of the source column go back to their colour.
+  try{ fillSourceCards(null); }catch(_){}
+  // Back to the tab that was open. Set here and only here: nothing else may
+  // take the queue off screen while a run is going.
+  S.centerView = 'volumes';
+  applyCenterView();
 }
 
 function onProgress(d){
@@ -857,20 +832,21 @@ function showOneEngineRefusal(R){
                                      code:r0.refusalCode }, spec || fallback));
 }
 
-// ─── Export of the computer's history ───────────────────────────────────────
+// ─── Export of the history ──────────────────────────────────────────────────
 // One report for a period: the same HTML, CSV and JSON as on a destination,
-// built from the entries this computer kept. The period is asked in days,
-// both ends included.
+// built from what the History tab lists. The period is asked in days, both
+// ends included.
 const isoDay = (ts) => { const d=new Date(ts), p=x=>String(x).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
 function historyPeriod(entries, fromDay, toDay){
   const from = new Date(fromDay + 'T00:00:00').getTime(), to = new Date(toDay + 'T23:59:59.999').getTime();
   if(!Number.isFinite(from) || !Number.isFinite(to) || from > to) return [];
   return entries.filter(e => e.ts >= from && e.ts <= to).sort((a,b) => a.ts - b.ts);
 }
-async function exportLocalHistory(){
-  let entries = [];
-  try{ entries = await window.ingesto.historyLocalRead(); }catch(_){ entries = []; }
-  if(!entries.length){ showToast('Nothing to export: no ingest is kept on this computer.', 'info', 5000); return; }
+async function exportHistory(){
+  // What the History tab lists: this computer's ingests and those the drives
+  // connected report, each once, without the lines cleared from the list.
+  const entries = _sessRows.filter(r => Number.isFinite(r.ts)).map(r => ({ ts: r.ts, rec: r.rec }));
+  if(!entries.length){ showToast('Nothing to export: the history is empty.', 'info', 5000); return; }
   const first = Math.min(...entries.map(e => e.ts));
   const choice = await askHistoryExport(isoDay(first), isoDay(Date.now()));
   if(!choice) return;
@@ -878,7 +854,7 @@ async function exportLocalHistory(){
   if(!picked.length){ showToast('No ingest in this period.', 'info', 5000); return; }
   const records = picked.map(e => e.rec);
   const created = new Date(picked[0].ts).toISOString(), now = new Date().toISOString();
-  const label = trf('History of this computer, {from} to {to}', { from: fmtDay(new Date(choice.from+'T12:00:00').getTime()), to: fmtDay(new Date(choice.to+'T12:00:00').getTime()) });
+  const label = trf('Ingest history, {from} to {to}', { from: fmtDay(new Date(choice.from+'T12:00:00').getTime()), to: fmtDay(new Date(choice.to+'T12:00:00').getTime()) });
   const stem = `INGESTO_history_${choice.from.replace(/-/g,'')}_${choice.to.replace(/-/g,'')}`;
   const files = [];
   if(choice.html) files.push({ name: stem+'.html', content: await buildReportHtml(created, now, label, records) });

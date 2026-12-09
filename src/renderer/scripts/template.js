@@ -143,7 +143,7 @@ function toggleInsertMenu(ev){
     // opening and removed with it, so nothing accumulates.
     const close=()=>{ m.classList.remove('on'); if(btn) btn.setAttribute('aria-expanded','false');
       document.removeEventListener('click',close); document.removeEventListener('keydown',onKey); };
-    const onKey=(e)=>{ if(e.key==='Escape'){ close(); if(btn) btn.focus(); } };
+    const onKey=(e)=>{ if(e.key==='Escape'){ e.preventDefault(); close(); if(btn) btn.focus(); } };
     setTimeout(()=>{ document.addEventListener('click',close); document.addEventListener('keydown',onKey); },0);
   }
 }
@@ -256,6 +256,7 @@ function updatePreview(){
   const demo = S.sources.length ? S.sources[0] : { name:'A001' };
   paintPreviewPath(folderPathFromTemplate(demo, 0));
   refreshCardPreviews();
+  renderFolderCard();
   // The folder names live under each destination, so anything that changes
   // the template, the counter or a card has to redraw that list.
   if (document.getElementById('dst-list')) renderZoneList('dst');

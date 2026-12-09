@@ -45,7 +45,7 @@
    * and text nodes are changed, and its only text is an icon <title>. */
   var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, IFRAME: 1, OBJECT: 1 };
 
-  /* User data, by the class the interface gives it: drive names (.vc-name),
+  /* User data, by the class the interface gives it: drive names (.vl-n),
    * loaded cards and destinations (.zi-name, .src-info-name, .sc-name,
    * .kl-name, .tf-nm), history lines (.sess-name, .sess-folder), template
    * parts typed by the user (.tok-txt), notes (.md-note; in the notes
@@ -57,7 +57,7 @@
    * is marked data-i18n-skip where it is built (a saved template's name,
    * history details). docs/notes/i18n/userdata.js checks it with real names.
    */
-  var USER_DATA = '[data-i18n-skip], .vc-name, .zi-name, .src-info-name, .sc-name, .kl-name, ' +
+  var USER_DATA = '[data-i18n-skip], .vl-n, .zi-name, .src-info-name, .sc-name, .kl-name, ' +
                   '.sess-name, .sess-folder, .tok-txt, .md-note, .mdn-ed, .mdn-src, .mdn-ft, #pf-ov .m, ' +
                   '.tf-nm, .sic-preview, .zi-folder, .zi-path, .sc-path, .c-path, .tf-file, .fg-file, ' +
                   '.fg-files, .vf-file, .krun-file, .ufc-fitem';

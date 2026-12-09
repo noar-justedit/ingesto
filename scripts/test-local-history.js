@@ -97,60 +97,83 @@ const file = path.join(userData, LH.FILE_NAME);
     ok(none.ok === false && !none.canceled, 'nothing valid to write: refused before any folder is asked');
   }
 
-  console.log('\nthe window: which history is shown');
+  console.log('\nthe window: one list, from this computer and from the drives (2.18.0)');
   {
-    const c = vm.createContext({ S: { dests: [], historyView: 'drives' } });
-    vm.runInContext(['historyViewNow', 'localHistoryRows', 'historyPeriod', 'fmtDay'].map(n => extractFn(REND, n)).join('\n')
-      + '\nglobalThis.T = { historyViewNow, localHistoryRows, historyPeriod, fmtDay };', c);
+    const c = vm.createContext({ Number, String, Array, Set, Map, Math, Date, Object, isNaN });
+    vm.runInContext(['historyKey', 'recDateMs', 'mergeHistory', 'historyPeriod', 'fmtDay'].map(n => extractFn(REND, n)).join('\n')
+      + '\nglobalThis.T = { historyKey, recDateMs, mergeHistory, historyPeriod, fmtDay };', c);
     const T = c.T;
-    ok(T.historyViewNow() === 'computer', 'without a destination there is no drive to read: the computer');
-    c.S.dests = [{ path: '/D' }];
-    ok(T.historyViewNow() === 'drives', 'with a destination: the drives, as before');
-    c.S.historyView = 'computer';
-    ok(T.historyViewNow() === 'computer', 'or the computer when it is chosen');
     const t0 = new Date(2026, 10, 2, 9, 0).getTime();
-    const entries = [
-      { ts: t0,            rec: rec('001'), dests: [{ name: 'SHUTTLE', path: '/S', present: false }] },
-      { ts: t0 + 5 * DAY,  rec: rec('002'), dests: [{ name: 'SHUTTLE', path: '/S', present: false }, { name: 'RAID', path: '/R', present: true }] },
-      { ts: t0 + 29 * DAY, rec: rec('003'), dests: [{ name: 'RAID', path: '/R', present: true }] },
+    const at = (ts) => { const d = new Date(ts), p = x => String(x).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+    const r1 = rec('001', { date: at(t0) }), r2 = rec('002', { date: at(t0 + 5 * DAY) }), r3 = rec('003', { date: at(t0 + 29 * DAY) });
+    const local = [
+      { ts: t0,           rec: r1, dests: [{ name: 'SHUTTLE', path: '/S', present: false }] },
+      { ts: t0 + 5 * DAY, rec: r2, dests: [{ name: 'SHUTTLE', path: '/S', present: false }, { name: 'RAID', path: '/R', present: true }] },
     ];
-    const rows = T.localHistoryRows(entries);
-    ok(rows.map(r => r.rec.n).join() === '003,002,001', 'the most recent ingest first');
-    ok(rows[2].gone === true && rows[2].destPath === '' && rows[2].drives.join() === 'SHUTTLE', 'a card whose only drive is gone keeps its line, with nothing to open');
-    ok(rows[1].gone === false && rows[1].destPath === '/R' && rows[1].drives.join() === 'SHUTTLE,RAID', 'a card still on one of its drives opens there');
-    ok(T.localHistoryRows(null).length === 0, 'no history at all: an empty list');
+    // RAID's report knows 002 (made here) and 003, which this computer never recorded.
+    const drives = [{ dest: { name: 'RAID', path: '/R' }, records: [r2, r3] }];
+    const rows = T.mergeHistory(local, drives, [], true);
+    ok(rows.map(r => r.rec.n).join() === '003,002,001', 'one list, the most recent ingest first: ' + rows.map(r => r.rec.n).join());
+    ok(rows.filter(r => r.rec.n === '002').length === 1, 'a card known from both this computer and a drive is listed once');
+    const by = {}; rows.forEach(r => { by[r.rec.n] = r; });
+    ok(by['002'].drives.map(d => d.name + (d.present ? '+' : '-')).join() === 'SHUTTLE-,RAID+',
+       'its line names every drive it went to, the connected ones marked so: ' + by['002'].drives.map(d => d.name + (d.present ? '+' : '-')).join());
+    ok(by['002'].destPath === '/R' && by['001'].destPath === '', 'it opens on a drive that is connected, and a card on no connected drive has nothing to open');
+    ok(by['003'].other === true && by['002'].other === false && by['001'].other === false,
+       'a card only a drive knows, from after this computer started keeping its history, was ingested on another computer');
+    ok(T.mergeHistory(local, drives, [], false).find(r => r.rec.n === '003').other === false,
+       'but not when this computer does not keep its history: nothing to compare with');
+    const old = rec('000', { date: at(t0 - 40 * DAY) });
+    ok(T.mergeHistory(local, [{ dest: { name: 'RAID', path: '/R' }, records: [old] }], [], true).find(r => r.rec.n === '000').other === false,
+       'nor an ingest older than the history of this computer');
+    ok(by['003'].ts === t0 + 29 * DAY, 'a line known from a drive only is dated by its report');
+    const failed = rec('002', { date: r2.date, rclass: 'r-err' });
+    ok(T.mergeHistory(local, [{ dest: { name: 'RAID', path: '/R' }, records: [failed] }], [], true).find(r => r.rec.n === '002').rec.rclass === 'r-err',
+       'a card that failed on any of its drives is shown as failed');
+    const hid = T.mergeHistory(local, drives, [T.historyKey(r3), T.historyKey(r1)], true);
+    ok(hid.map(r => r.rec.n).join() === '002', 'the lines cleared from the list stay out of it');
+    ok(T.mergeHistory(null, null, null, true).length === 0, 'no history at all: an empty list');
+    ok(T.recDateMs('nope') !== T.recDateMs('nope'), 'a date that is not one reads as no date (NaN)');
     ok(T.fmtDay(t0) === '02.11.2026', 'the day it goes back to: ' + T.fmtDay(t0));
+    const entries = rows.map(r => ({ ts: r.ts, rec: r.rec }));
     const per = (a, b) => T.historyPeriod(entries, a, b).map(e => e.rec.n).join();
     ok(per('2026-11-02', '2026-12-01') === '001,002,003', 'a period takes both its ends, oldest first: ' + per('2026-11-02', '2026-12-01'));
     ok(per('2026-11-03', '2026-11-30') === '002', 'and nothing outside them');
     ok(per('2026-12-01', '2026-11-02') === '' && per('', '2026-12-01') === '', 'a period that ends before it starts, or has no start, holds nothing');
   }
 
-  console.log('\nthe window: the list of the computer');
+  console.log('\nthe window: the History tab');
   {
     const els = {};
-    const c = vm.createContext({ S: { historyHidden: ['x', 'y'], historyLocal: true, dests: [], historyView: 'computer' }, _sessOpen: new Set(),
+    const c = vm.createContext({ S: { historyHidden: ['x', 'y'], historyLocal: true, dests: [] }, _sessOpen: new Set(),
       historyKey: r => r.n, esc: x => String(x == null ? '' : x).replace(/[&<>"]/g, ''), fmtSize: () => '1 GB', sessDetails: () => '',
+      tr: x => x, trf: (x, v) => x.replace(/\{(\w+)\}/g, (m, k) => String(v[k])),
       SESS_ICON: { 'r-ok': '', 'r-err': '', 'r-suspect': '' }, Number, String, Array, Set, Math, Date, isNaN,
-      document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '', textContent: '', disabled: false, querySelector: () => null, querySelectorAll: () => [] }) } });
-    vm.runInContext(['historyViewNow', 'fmtDay', 'renderSessionLog'].map(n => extractFn(REND, n)).join('\n'), c);
+      document: { getElementById: (id) => (els[id] = els[id] || { innerHTML: '', textContent: '', disabled: false, style: {}, querySelector: () => null, querySelectorAll: () => [] }) } });
+    vm.runInContext(['fmtDay', 'sessDate', 'renderSessionLog'].map(n => extractFn(REND, n)).join('\n'), c);
     const t0 = new Date(2026, 10, 2, 9, 0).getTime();
     c.renderSessionLog([
-      { rec: rec('002'), ts: t0 + DAY, local: true, drives: ['RAID'], gone: false, destPath: '/R' },
-      { rec: rec('001'), ts: t0, local: true, drives: ['SHUTTLE'], gone: true, destPath: '' }]);
+      { rec: rec('003'), ts: t0 + 2 * DAY, local: false, other: true, drives: [{ name: 'RAID', path: '/R', present: true }], destPath: '/R' },
+      { rec: rec('002'), ts: t0 + DAY, local: true, other: false, drives: [{ name: 'SHUTTLE', path: '/S', present: false }, { name: 'RAID', path: '/R', present: true }], destPath: '/R' },
+      { rec: rec('001'), ts: t0, local: true, other: false, drives: [{ name: 'SHUTTLE', path: '/S', present: false }], destPath: '' }]);
     const html = els['sess-list'].innerHTML, sum = els['sess-sum'].innerHTML;
-    ok((html.match(/class="sess-item/g) || []).length === 2, 'one line per ingest');
-    ok((html.match(/<button class="sess-rev"/g) || []).length === 1 && (html.match(/class="sess-rev-off"/g) || []).length === 1,
-       'only the card still on a drive has a folder to open');
-    ok(/class="sess-drives gone"[^>]*><span data-i18n-skip>SHUTTLE</.test(html) && /class="sess-drives"[^>]*><span data-i18n-skip>RAID</.test(html), 'the drive that is gone is marked as such');
-    // The drive's name is never translated, the hint on the box is (2.15.2:
-    // "Not on a connected drive any more" stayed in English).
-    ok(/<span class="sess-drives gone" title="Not on a connected drive any more">/.test(html), 'and the box around its name carries a hint the translation reaches');
-    ok(/^2 cards · 1 GB · since 02\.11\.2026$/.test(sum), 'the summary says how far back the history goes, and offers nothing hidden to show: ' + sum);
+    ok((html.match(/class="sess-item/g) || []).length === 3, 'one line per ingest');
+    ok((html.match(/<button class="sess-rev"/g) || []).length === 2 && (html.match(/class="sess-rev-off"/g) || []).length === 1,
+       'only a card on a connected drive has a folder to open');
+    ok(/<span class="sess-drv on" data-i18n-skip>RAID<\/span>/.test(html) && /<span class="sess-drv" data-i18n-skip title="Not connected">SHUTTLE<\/span>/.test(html),
+       'a drive that is not connected is greyed, and says so in a hint the translation reaches');
+    ok((html.match(/class="sess-other"/g) || []).length === 1, 'the card ingested on another computer is tagged, and only it');
+    ok(els['hcnt'].textContent === '3', 'the tab counts the lines');
+    ok(/^2 hidden, show again$/.test((sum.match(/<button class="sess-restore">([^<]*)</) || [])[1] || ''), 'and the lines cleared can be shown again: ' + sum);
+    ok(/^3 cards · 1 GB · since 02\.11\.2026/.test(sum), 'the summary says how far back the history goes: ' + sum);
+    c.S.historyHidden = [];
     c.renderSessionLog([]);
-    ok(/Nothing has been ingested on this computer yet\./.test(els['sess-list'].innerHTML), 'an empty history says so');
+    ok(/Nothing has been ingested yet\./.test(els['sess-list'].innerHTML), 'an empty history says so');
+    ok(els['sess-clear'].disabled === true && els['sess-export'].disabled === true, 'and there is nothing to clear or export');
     c.S.historyLocal = false; c.renderSessionLog([]);
-    ok(/The history is not kept on this computer\./.test(els['sess-list'].innerHTML), 'and says when it is switched off');
+    ok(/The history is not kept on this computer\./.test(els['sess-list'].innerHTML), 'and says when it is switched off, with no drive loaded');
+    c.S.historyClearedAt = new Date(2026, 11, 8, 18, 37).toISOString(); c.renderSessionLog([]);
+    ok(/History cleared on 08\.12\.2026 at 18:37\./.test(els['sess-list'].innerHTML), 'a cleared history says when it was cleared');
   }
 
   console.log('\nthe window: the settings');

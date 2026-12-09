@@ -496,11 +496,11 @@ console.log('\nthe interface offers the field, everywhere a card is described');
   ok(/(?:addTok|insPick)\('var','pp'\)/.test(REND), 'and the Insert menu offers the variable');
   // The same sanitiser as the operator and the camera: what goes in a folder
   // name is letters and digits, decided in one place rather than three.
-  const PP_LBL = '<div class="sif-label">PROFILE</div>';
+  const PP_LBL = '<label class="sif-label">Profile</label>';
   const perCard = REND.slice(REND.indexOf(PP_LBL), REND.indexOf(PP_LBL) + 380);
   // The handlers are bound by the code (source-cards.js, bindings.js), not
   // written in the markup.
-  ok(/\[data-js="pp"\]'\)\.oninput = function\(\)\{ sanitizePP\(this\); updateSrcField\(i, 'pp'/.test(REND),
+  ok(/const ppIn = card\.querySelector\('\[data-js="pp"\]'\);\s*if\(ppIn\) ppIn\.oninput = function\(\)\{ sanitizePP\(this\); updateSrcField\(i, 'pp'/.test(REND),
      'the per-card field is normalised as it is typed');
   const kiosk = REND.slice(REND.indexOf('id="k-pp"'), REND.indexOf('id="k-pp"') + 220);
   ok(/on\('#k-pp', 'input', function \(event\) \{ sanitizePP\(this\);/.test(REND), 'and so is the kiosk one');
@@ -561,7 +561,7 @@ console.log('\na detected camera is offered its own profiles (2.14.0)');
      'All brands is kept for the session, in S');
   ok(!/ppAllBrands/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'scripts', 'preferences.js'), 'utf8')),
      'and never saved: filtered again at the next launch');
-  ok(/<div\$\{src\._camAudio \? ' style="display:none"' : ''\}>\s*<div class="sif-label">PROFILE/.test(REND),
+  ok(/\$\{src\._camAudio \? '' : `<label class="sif-label">Profile<\/label>/.test(REND),
      'the card of an audio recorder shows no Profile field');
   ok(/entry\._camAudio = !!cam\.audio;[^\n]*\n\s*if \(entry\._camAudio\) entry\.pp = '';/.test(REND), 'and is not given the default profile');
   ok(/f\.style\.display = audio \? 'none' : ''/.test(extractFn(REND, 'renderKioskSource')), 'in the kiosk too');

@@ -31,7 +31,7 @@ let pass = 0, fail = 0;
 const ok = (c, l) => { if (c) { pass++; console.log('  ok   ' + l); } else { fail++; console.log('  FAIL ' + l); } };
 
 const els = {};
-const el = () => ({ classList: { toggle(){}, add(){}, remove(){} }, style: {}, checked: false,
+const el = () => ({ classList: { toggle(){}, add(){}, remove(){} }, style: {}, checked: false, setAttribute(){},
                     closest: () => null, querySelectorAll: () => [] });
 const ctx = vm.createContext({ ...require('../src/shared/modes'),
   console,

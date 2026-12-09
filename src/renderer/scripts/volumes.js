@@ -86,9 +86,47 @@ function proposeNewVolumes(vols){
   ov.onclick=(e)=>{ if(e.target===ov) ov.remove(); };
 }
 
+// The volume list, grouped by kind (cards, drives, network, system: the kind
+// is the one the icon shows, volIconSymbol), sorted by name or by free space
+// inside each group. A volume that holds a loaded card or a destination
+// carries its number (SRC1, DST2...), the numbers of the two side columns.
+const VOL_GROUPS = [['i-sdcard', 'CARDS'], ['i-disk', 'DRIVES'], ['i-network', 'NETWORK'], ['i-os', 'SYSTEM']];
+// Is `p` the volume `root` or a folder on it? The rule is pathContains
+// (launch.js): case, "..", and "\\" against "/" are handled there, once.
+function onVolume(root, p){
+  return !!root && pathContains(root, p);
+}
+// The volume a path lies on: the deepest one holding it, so a card under
+// /Volumes/A001 belongs to A001, not to the system disk mounted at "/". On
+// macOS the system disk is listed as /Volumes/Macintosh HD and holds "/" as
+// well (rootPath, given by the volume scan).
+function volumeOf(p){
+  let best = null, bestLen = -1;
+  for(const v of S.volumes || []){
+    for(const r of [v.path, v.rootPath]){
+      if(r && onVolume(r, p) && String(r).length > bestLen){ best = v; bestLen = String(r).length; }
+    }
+  }
+  return best;
+}
+// The badges of a volume: one per loaded card and per destination on it.
+function volBadges(v){
+  const b = [];
+  S.sources.forEach((x, i) => { if(volumeOf(x.path) === v) b.push(`<span class="vl-tag tag-src">SRC${i+1}</span>`); });
+  S.dests.forEach((x, i) => { if(volumeOf(x.path) === v) b.push(`<span class="vl-tag tag-dst">DST${i+1}</span>`); });
+  return b.join('');
+}
+function setVolSort(by){
+  // Same column: the other way round. Another column: its natural order,
+  // names A to Z, most free space first.
+  if(S.volSort.by === by) S.volSort.dir = -S.volSort.dir;
+  else S.volSort = { by, dir: by === 'free' ? -1 : 1 };
+  persistPrefs();
+  renderVolumes();
+}
 function renderVolumes(){
-  // While the Transfers view is on screen the volumes grid is hidden; a mount
-  // event must not repaint it underneath.
+  // While the queue is on screen the volume list is hidden; a mount event
+  // must not repaint it underneath.
   if(S.copying && S.centerView === 'transfers') return;
   const grid=document.getElementById('vols-grid');
   const shown=S.volumes.filter(v=>{
@@ -97,50 +135,46 @@ function renderVolumes(){
     if(S.hiddenVolumes.has(v.path)&&!S.showHidden)return false;
     return true;
   });
-  // "Mounted Volumes" always reflects the real, physical count — it must not
-  // change when a filter (system/network/hidden) hides some of them from view.
-  document.getElementById('vcnt').textContent=S.volumes.length;
-  // Counts every volume currently absent from the grid, whatever the reason:
-  // manually hidden, or filtered out by HIDE SYSTEM / HIDE NETWORK.
-  const hiddenCount = S.volumes.length - shown.length;
-  const hiddenBadge = document.getElementById('vcnt-hidden');
-  if(hiddenBadge){
-    hiddenBadge.style.display = hiddenCount>0 ? '' : 'none';
-    hiddenBadge.textContent = hiddenCount>0 ? (hiddenCount+' hidden') : '';
-  }
+  // The tab counts the volumes listed.
+  document.getElementById('vcnt').textContent=shown.length;
   if(!shown.length){
     grid.innerHTML=`<div class="empty"><div class="empty-ico" style="opacity:1;color:var(--red);"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 20 20"/><path d="M8.35 2.69A10 10 0 0 1 21.3 15.65"/><path d="M19.08 19.08A10 10 0 1 1 4.92 4.92"/></svg></div><div class="empty-txt">No volumes found</div></div>`;
     return;
   }
-  grid.innerHTML=shown.map((v,i)=>{
+  const by = S.volSort.by === 'free' ? 'free' : 'name', dir = S.volSort.dir < 0 ? -1 : 1;
+  const key = v => by === 'free' ? (Number(v.freeSize)||0) : String(v.name||'').toLowerCase();
+  const sorted = shown.slice().sort((a, b) => { const ka = key(a), kb = key(b);
+    return dir * (ka < kb ? -1 : ka > kb ? 1 : String(a.name).localeCompare(String(b.name))); });
+  const arrow = c => by === c ? (dir > 0 ? ' ▲' : ' ▼') : '';
+  const row = (v) => {
     const pct=v.totalSize>0?Math.min(100,v.usedSize/v.totalSize*100).toFixed(0):0;
-    const srcIdx=S.sources.findIndex(x=>x.path===v.path);
-    const dstIdx=S.dests.findIndex(x=>x.path===v.path);
-    const isSrc=srcIdx>=0, isDst=dstIdx>=0;
     const isHidden=S.hiddenVolumes.has(v.path);
-    const tagH=isSrc?`<div class="vc-tag tag-src">SRC${srcIdx+1}</div>`:isDst?`<div class="vc-tag tag-dst">DST${dstIdx+1}</div>`:isHidden?'<div class="vc-tag tag-hidden">HIDDEN</div>':'';
     const camBrand = (v.camera?.brand||'').toUpperCase();
     const camSameAsBrand = v.camera?.model && v.camera.model.toLowerCase() === (v.camera.brand||'').toLowerCase();
-    const camH = v.camera && v.camera.model
-      ? `<div class="vc-cam">${camSameAsBrand ? esc(camBrand) : `${esc(camBrand)} ${esc(v.camera.model)}`}</div>` : '';
+    const cam = v.camera && v.camera.model ? (camSameAsBrand ? camBrand : `${camBrand} ${v.camera.model}`) : '';
+    const meta = [v.format, v.totalSize > 0 ? fmtSize(v.totalSize) : '', cam].filter(Boolean).join(' · ');
+    const isSrc = S.sources.some(x => volumeOf(x.path) === v), isDst = S.dests.some(x => volumeOf(x.path) === v);
     // SECURITY: the volume path is NEVER interpolated into an inline handler
-    // (it comes from an attacker-controllable volume label). The card only
-    // carries an index; the real path is bound below via addEventListener, so a
-    // hostile name like `a');runHook(...)//` is just text, never code.
-    return`<div class="vc${isHidden?' vc-hidden':''}" draggable="true" data-vi="${i}">
-      ${tagH}
-      <div class="vc-icon">${getVolIcon(v, isSrc, isDst)}</div>
-      <div class="vc-name">${esc(v.name)}</div>
-      ${camH}
-      <div class="vc-meta">${fmtSize(v.freeSize)} free</div>
-      <div class="vc-bar"><div class="vc-fill" style="width:${pct}%"></div></div>
+    // (it comes from an attacker-controllable volume label). The row only
+    // carries an index; the real path is bound below via addEventListener, so
+    // a hostile name like `a');runHook(...)//` is just text, never code.
+    return `<div class="vl-row${isHidden?' vl-hidden':''}${v.isSystem?' vl-sys':''}" draggable="true" data-vi="${shown.indexOf(v)}">
+      <div class="vl-ico">${getVolIcon(v, isSrc, isDst, 18)}</div>
+      <div class="vl-main"><div class="vl-name"><span class="vl-n" data-i18n-skip title="${esc(v.name)}">${esc(v.name)}</span>${volBadges(v)}${isHidden?'<span class="vl-tag tag-hidden">HIDDEN</span>':''}</div>
+        <div class="vl-meta" data-i18n-skip>${esc(meta)}</div></div>
+      <div class="vl-free"><span>${v.unresponsive ? '-' : esc(fmtSize(v.freeSize))}</span><div class="vl-bar"><i style="width:${pct}%"></i></div></div>
     </div>`;
-  }).join('');
-
+  };
+  grid.innerHTML = `<div class="vl-head"><span></span><button type="button" data-sort="name">NAME<span>${arrow("name")}</span></button><button type="button" data-sort="free">FREE<span>${arrow("free")}</span></button></div>`
+    + VOL_GROUPS.map(([sym, label]) => {
+        const g = sorted.filter(v => volIconSymbol(v) === sym);
+        return g.length ? `<div class="vl-group">${label}<span>${g.length}</span></div>` + g.map(row).join('') : '';
+      }).join('');
+  grid.querySelectorAll('.vl-head button').forEach(b => { b.onclick = () => setVolSort(b.dataset.sort); });
   // Bind handlers with the path captured in a closure — no inline JS, no
   // interpolation of untrusted strings into markup.
   const isWin = window.ingesto.platform==='win32';
-  grid.querySelectorAll('.vc').forEach(el => {
+  grid.querySelectorAll('.vl-row').forEach(el => {
     const v = shown[parseInt(el.getAttribute('data-vi'),10)];
     if (!v) return;
     const p = v.path;
@@ -400,7 +434,7 @@ A card cannot be copied into itself.`, 'error');
     entry.camera   = S.copyDefaults.camera;
     entry.pp       = S.copyDefaults.pp;
     entry.note     = S.copyDefaults.note;
-    entry._open    = true;  // auto-expand so user sees the fields immediately
+    entry._open    = false; // folded: name, number and size, folder; opened on a click
     entry._customised = false;
     // Kiosk is single-card: a source accepted from the new-volume proposal
     // (whose overlay sits above the kiosk screen) replaces the previous one and
@@ -493,7 +527,7 @@ async function onSourceAdded(entry) {
     const info = await window.ingesto.inspectCard(entry.path, true); // probeWrite = true
     // A later successful inspection clears the mark, so it does not stay for
     // the life of the entry.
-    if (entry._inspectFailed) { entry._inspectFailed = null; try{ renderZoneList('src'); }catch(_){} }
+    if (entry._inspectFailed) { entry._inspectFailed = null; try{ renderSourceInfoCards(); }catch(_){} }
     if (!info) return;
     // Physical write-protect (e.g. SD lock switch): can't write the log → warn, keep going.
     if (info.writable === false) {
@@ -527,7 +561,7 @@ async function onSourceAdded(entry) {
     console.error('inspectCard error:', e);
     entry._inspectFailed = "ingesto could not read this card's tracking log, so it cannot tell you "
                          + 'whether it was already ingested.';
-    try{ renderZoneList('src'); }catch(_){}
+    try{ renderSourceInfoCards(); }catch(_){}
   }
 }
 // Index-based removal — used by rendered buttons so a volume PATH (which can
@@ -555,26 +589,33 @@ function removeFromZone(z,p){
   if(z==='dst'){ scanCounter(false); refreshSessionLog(); }
 }
 
+// The two side columns: their count, their drop zone (large while the column
+// is empty, one line once something is loaded) and, on the right, the
+// destinations. The loaded cards themselves are drawn by renderSourceInfoCards.
+const ZONE_HINT = {
+  src: ['Insert or drop a card', '+ Insert or drop another card'],
+  dst: ['Drop a destination drive', '+ Drop another drive'],
+};
 function renderZoneList(z){
   // Rows redrawn during an ingest must come back locked.
   setTimeout(applyIngestLock,0);
   const arr=z==='src'?S.sources:S.dests;
-  const list=document.getElementById(`${z}-list`);
   const zone=document.getElementById(`${z}-zone`); if(zone) zone.classList.toggle('dz-empty', !arr.length);   // not 'empty': a generic .empty rule exists
-  document.body.classList.toggle(z==='src' ? 'no-src' : 'no-dst', !arr.length);
+  const hint=document.getElementById(`${z}-hint`); if(hint) hint.textContent = ZONE_HINT[z][arr.length ? 1 : 0];
+  const count=document.getElementById(`${z}-count`); if(count) count.textContent = arr.length ? String(arr.length) : '';
+  if(z==='src') return;
+  const list=document.getElementById('dst-list');
   if(!arr.length){list.innerHTML='';return;}
-  const tag=z==='src'?'SRC':'DST';
   list.innerHTML=arr.map((e,i)=>{
-    const icon=z==='src'?`<div class="zi-icon">${getZoneIcon(z)}</div>`:'';
-    return`<div class="zi zi-${z}">
-      ${icon}
-      <div class="zi-badge">${tag}${i+1}</div>
-      <div class="zi-info">
-        <div class="zi-name">${esc(e.name)}${e._inspectFailed?`<span class="zi-dot" title="${esc(e._inspectFailed)}">?</span>`:''}</div>
-        <div class="zi-path">${esc(e.path)}</div>
-        ${z==='dst'?destFolderLines():''}
-      </div>
-      <button class="zi-rm" aria-label="Remove ${z==='src'?'card':'destination'} ${esc(e.name)}" title="Remove">×</button>
+    const vol=volumeOf(e.path);
+    const pct=vol&&vol.totalSize>0?Math.min(100,vol.usedSize/vol.totalSize*100).toFixed(0):null;
+    return`<div class="zi zi-dst">
+      <div class="zi-top"><div class="zi-badge">DST${i+1}</div>
+        <div class="zi-name" data-i18n-skip>${esc(e.name)}</div>
+        <button class="zi-rm" aria-label="Remove destination ${esc(e.name)}" title="Remove">×</button></div>
+      <div class="zi-path" data-i18n-skip>${esc(e.path)}</div>
+      ${pct!=null?`<div class="zi-bar"><i style="width:${pct}%"></i></div><div class="zi-free">${esc(fmtSize(vol.freeSize))} free</div>`:''}
+      ${destFolderLines()}
     </div>`;
   }).join('');
   list.querySelectorAll('.zi-rm').forEach((b, i) => { b.onclick = function(){ removeZoneAt(z, i); }; });

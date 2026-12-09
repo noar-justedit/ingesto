@@ -8,7 +8,7 @@
 // "verified".
 //
 // Nothing enforced the agreement, so this suite reads the real CSS and the real
-// tables out of index.html and pins them together:
+// tables out of the window's sources and pins them together:
 //
 //   FAST        grey    no check
 //   SIZE CHECK  blue    partial check (sizes)
@@ -27,34 +27,24 @@ const ok = (c, l) => { if (c) { pass++; console.log('  ok   ' + l); } else { fai
 
 // The palette, once. Every check below reads back to this table.
 const WANT = {
-  fast:   { badge: 'bf', name: 'FAST',       token: '--grey',   sel: '#mode-fast.on'   },
-  normal: { badge: 'bn', name: 'SIZE CHECK', token: '--blue',   sel: '#mode-normal.on' },
-  slow:   { badge: 'bs', name: 'SECURE',     token: '--orange', sel: '#mode-slow.on'   },
-  pro:    { badge: 'bp', name: 'PRO',        token: '--pro',    sel: '#mode-pro.on'    },
+  fast:   { name: 'FAST',       token: '--grey'   },
+  normal: { name: 'SIZE CHECK', token: '--blue'   },
+  slow:   { name: 'SECURE',     token: '--orange' },
+  pro:    { name: 'PRO',        token: '--pro'    },
 };
+// The rule that colours the selected button of a mode (2.18.0: its name, in
+// the colour of the mode, on a raised button).
+const onRule = (k) => { const m = REND.match(new RegExp('^\\.mbtn\\.mb-' + k + '\\.on\\{([^}]*)\\}', 'm')); return m ? m[1] : null; };
 
-console.log('\nthe COPY MODE badges');
+console.log('\nthe COPY MODE buttons');
 for (const k of Object.keys(WANT)) {
   const w = WANT[k];
-  const m = REND.match(new RegExp('^\\.' + w.badge + '\\{([^}]*)\\}', 'm'));
-  ok(!!m, `.${w.badge} exists`);
-  if (m) ok(new RegExp('color:var\\(' + w.token + '\\)').test(m[1]),
-            `${w.name} badge is ${w.token} (${(m[1] || '').trim()})`);
-  // The badge text must be the mode's real name: "VERIFIED" lived on for two
+  // The button text must be the mode's real name: "VERIFIED" lived on for two
   // versions after the mode was renamed.
-  ok(new RegExp('class="mbadge ' + w.badge + '">' + w.name + '<').test(REND),
-     `and it reads "${w.name}"`);
-}
-
-console.log('\nthe selected-button tint agrees with the badge');
-for (const k of Object.keys(WANT)) {
-  const w = WANT[k];
-  const m = REND.match(new RegExp('^' + w.sel.replace(/[.#]/g, '\\$&') + '\\s*\\{([^}]*)\\}', 'm'));
-  ok(!!m && new RegExp('border-color:var\\(' + w.token + '\\)').test(m[1]),
-     `${w.sel} borders in ${w.token}`);
-  const s = REND.match(new RegExp('^' + w.sel.replace(/[.#]/g, '\\$&') + ' \\.msel\\{([^}]*)\\}', 'm'));
-  ok(!!s && new RegExp('color:var\\(' + w.token + '\\)').test(s[1]),
-     `and its "Selected" label too`);
+  ok(new RegExp('class="mbtn mb-' + k + '[^"]*" id="mode-' + k + '"[^>]*>' + w.name + '<span class="m-inf" data-mode="' + k + '"').test(REND),
+     `the ${k} button reads "${w.name}" and carries its (i)`);
+  const r = onRule(k);
+  ok(!!r && new RegExp('color:var\\(' + w.token + '\\)').test(r), `selected, ${w.name} is ${w.token} (${(r || '').trim()})`);
 }
 
 console.log('\nthe end-of-ingest window uses the same four colours');
@@ -73,22 +63,18 @@ console.log('\nthe end-of-ingest window uses the same four colours');
   }
 }
 
-console.log('\nthe info panel says the same thing');
+console.log('\nthe detail shown over each (i) is there, for each mode');
 for (const k of Object.keys(WANT)) {
-  const w = WANT[k];
-  ok(new RegExp('mi-badge[^>]*color:var\\(' + w.token + '\\)[^>]*>' + w.name + '(</span>| ·)').test(REND),
-     `the "${w.name}" entry carries ${w.token}`);
+  ok(new RegExp('<div id="mode-details" hidden>[\\s\\S]*<div data-mode="' + k + '"><b>[^<]+</b>').test(REND),
+     `#mode-details has the "${WANT[k].name}" entry`);
 }
 ok(!/>VERIFIED</.test(REND), 'and the old "VERIFIED" name is gone from the interface');
 
 console.log('\ngreen and red stay reserved for the result of a transfer');
 {
-  const badges = Object.values(WANT).map(w => {
-    const m = REND.match(new RegExp('^\\.' + w.badge + '\\{([^}]*)\\}', 'm'));
-    return m ? m[1] : '';
-  }).join(' ');
-  ok(!/var\(--green\)/.test(badges), 'no mode badge is green');
-  ok(!/var\(--red\)/.test(badges), 'no mode badge is red');
+  const rules = Object.keys(WANT).map(onRule).join(' ');
+  ok(!/var\(--green\)/.test(rules), 'no mode is green');
+  ok(!/var\(--red\)/.test(rules), 'no mode is red');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

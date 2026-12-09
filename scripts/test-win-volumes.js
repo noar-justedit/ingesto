@@ -35,14 +35,15 @@ function extractFn(name) {
 }
 // The deadline helpers the scan goes through (2.9.2), and the HDE rule.
 function extractConst(name) {
-  const m = SRC.match(new RegExp(`^const ${name} = .*;$`, 'm'));
+  const m = SRC.match(new RegExp(`^const ${name} = (?:\\{[\\s\\S]*?\\};|.*;)$`, 'm'));
   if (!m) throw new Error(`const ${name} not found in main.js`);
   return m[0];
 }
 const HELPERS = [extractConst('SOURCE_STALL_MS'), extractConst('VOLUME_PROBE_MS'), extractConst('_ioInFlight'),
-  extractFn('settleWithin'), extractFn('statWithin'), extractFn('isHdeSource')].join('\n') + '\n';
+  extractFn('settleWithin'), extractFn('statWithin'), extractFn('isHdeSource'),
+  extractConst('FS_LABELS'), extractFn('fsLabel')].join('\n') + '\n';
 const ctx = vm.createContext({ console, JSON, String, Number, Array, Map });
-vm.runInContext(extractFn('mergeWinDrives'), ctx);
+vm.runInContext([extractConst('FS_LABELS'), extractFn('fsLabel'), extractFn('mergeWinDrives')].join('\n'), ctx);
 
 let pass = 0, fail = 0;
 const ok = (c, l) => { if (c) { pass++; console.log('  ok   ' + l); } else { fail++; console.log('  FAIL ' + l); } };
@@ -72,6 +73,25 @@ console.log('\nthe machine that found the bug');
      'the mapped network drive survives, though Get-Volume never mentions it');
   ok(m.size === 4, 'the unlettered recovery partition creates no drive (' + m.size + ' drives)');
   ok(m.get('D').free === 30e9 && m.get('D').used === 2e9, 'sizes still come from Get-PSDrive');
+}
+
+console.log('\nthe format of each drive (2.18.0)');
+{
+  const gv = JSON.stringify([
+    { DriveLetter:'C', FileSystemLabel:'W11',   FileSystem:'NTFS' },
+    { DriveLetter:'D', FileSystemLabel:'LUMIX', FileSystem:'exFAT' },
+    { DriveLetter:'G', FileSystemLabel:'MEDIAS_GABARA', FileSystem:'ReFS' },
+  ]);
+  const m = ctx.mergeWinDrives(PSDRIVE, gv);
+  ok(m.get('C').format === 'NTFS' && m.get('D').format === 'exFAT' && m.get('G').format === 'ReFS',
+     'each lettered drive gets the format Get-Volume names, written the usual way');
+  ok(m.get('Z').format === '', 'a mapped network drive, absent from Get-Volume, has no format from it');
+  ok(ctx.mergeWinDrives(PSDRIVE, JSON.stringify([{ DriveLetter:'D', FileSystemLabel:'X', FileSystem:'FAT32' }])).get('D').format === 'FAT32',
+     'FAT32 stays FAT32');
+  ok(ctx.mergeWinDrives(PSDRIVE, JSON.stringify([{ DriveLetter:'D', FileSystemLabel:'X', FileSystem:'Weird' }])).get('D').format === '',
+     'a format ingesto does not know is left out rather than guessed');
+  ok(ctx.fsLabel('apfs') === 'APFS' && ctx.fsLabel('hfs') === 'HFS+' && ctx.fsLabel('msdos') === 'FAT32' && ctx.fsLabel('smbfs') === 'SMB',
+     'the macOS names read as people know them (APFS, HFS+, FAT32, SMB)');
 }
 
 console.log('\nwhat Get-PSDrive alone used to answer');

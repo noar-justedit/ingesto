@@ -188,7 +188,10 @@ console.log('\nthe destinations carry the folders they will create');
 {
   // The single "Destination Preview" box is gone: it answered "what am I about
   // to create, and where" for the first destination only.
-  ok(!/id="tpl-preview"/.test(REND), 'the separate preview block is gone');
+  // 2.18.0: the preview is back, inside the template editor only, at its top.
+  ok((REND.match(/id="tpl-preview"/g) || []).length === 1 &&
+     /id="dst-setup"[^>]*>\s*<div class="fs-hd">[\s\S]*?<\/div>\s*<div class="fs-sec"><div class="fs-lbl">Preview<\/div><div class="tpl-preview" id="tpl-preview">/.test(REND),
+     'the separate preview block is gone: the preview lives at the top of the template editor');
   ok(/function destFolderLines\(/.test(REND), 'each destination lists the folders of the batch');
   const fn = extractFn(REND, 'destFolderLines');
   ok(/all\.length > 3/.test(fn), 'past three cards it shows a count instead of every line');
@@ -226,8 +229,37 @@ console.log('\nEscape closes the window that only informs');
 {
   ok(/ESC_CLOSERS/.test(REND), 'a single list holds the windows Escape may close');
   const blk = REND.slice(REND.indexOf('const ESC_CLOSERS'), REND.indexOf('function slotClick'));
-  for (const id of ['settings-ov', 'modes-info-ov', 'counter-info-ov', 'dr-info-ov', 'pro-warn-ov'])
+  for (const id of ['settings-ov', 'counter-info-ov', 'dr-info-ov', 'pro-warn-ov'])
     ok(blk.includes(id), `${id} closes on Escape`);
+  // 2.18.0: what opens inside the Folder card closes on Escape too, the menu
+  // first. Run on the real handler.
+  {
+    let handler = null, closed = [];
+    const els = { 'tpl-menu': { classList: { contains: () => menuOpen } }, 'dst-setup': { style: { display: '' } } };
+    let menuOpen = true;
+    const c = vm.createContext({ document: { addEventListener: (t, f) => { if (t === 'keydown') handler = f; },
+        getElementById: (id) => els[id] || null },
+      closeTemplateMenu: () => { closed.push('menu'); menuOpen = false; },
+      showCounterBox: (on) => { closed.push('counter'); els['cnt-box'].style.display = on ? '' : 'none'; },
+      openFolderEditor: (on) => { closed.push('editor:' + on); els['dst-setup'].style.display = 'none'; },
+      proWarnCancel(){}, hideCounterInfo(){}, hideDrInfo(){}, closeVerifyResult(){}, closeSettings(){} });
+    vm.runInContext(blk, c);
+    const press = () => handler({ key: 'Escape', preventDefault(){} });
+    els['dst-setup'].style.display = '';
+    handler({ key: 'Escape', preventDefault(){}, defaultPrevented: true });
+    els['ins-menu'] = { classList: { contains: c => c === 'on' } };
+    press();
+    els['save-name-overlay'] = { style: { display: 'flex' } }; delete els['ins-menu'];
+    press();
+    ok(closed.length === 0 && els['dst-setup'].style.display === '',
+       'Escape in a window or a menu over the editor closes that one only, never the editor behind it');
+    delete els['save-name-overlay'];
+    els['cnt-box'] = { style: { display: '' } };
+    press(); ok(closed.join() === 'counter', 'Escape closes the counter first');
+    press(); ok(closed.join() === 'counter,menu', 'then the template menu');
+    press(); ok(closed.join() === 'counter,menu,editor:false', 'then the template editor');
+    press(); ok(closed.length === 3, 'and then nothing more');
+  }
   ok(!blk.includes("'sum-ov'") && !blk.includes("'pf-ov'"),
      'the summary and a refusal are left to their own buttons, they carry a decision');
 }
@@ -327,7 +359,7 @@ console.log('\nthe keyboard reaches what the mouse reaches');
      `every switch is announced (${switches.length} switches, ${unnamed.length} without a name)`);
   for (const id of ['set-ntfy-server', 'set-ntfy-topic', 'set-hook', 'set-handoff'])
     ok(new RegExp(`<label for="${id}"`).test(REND), `the label of #${id} points at its field`);
-  ok(/aria-label="Remove \$\{z==='src'\?'card':'destination'\}/.test(REND), 'the remove cross of a row is announced');
+  ok(/class="zi-rm" aria-label="Remove destination \$\{esc\(e\.name\)\}"/.test(REND), 'the remove cross of a destination is announced');
   ok(/class="sic-rm" aria-label="Remove card/.test(REND), 'and the one on a loaded card too');
 }
 
@@ -340,14 +372,37 @@ console.log('\nthe skin repairs, measured in the running app');
      'a focused field shows where the caret is, which the skin had removed');
   ok(/\.pillbtn\.on[^{]*\{[^}]*rgba\(242,85,90,\.15\)/.test(fixes), 'an active filter pill is visibly active');
   ok(/\.tpl-box\{background:var\(--ins\)/.test(fixes), 'the token strip matches the field it turns into');
-  ok(/\.modes-row \.mbtn\{container-type:inline-size;\}/.test(fixes) &&
-     /@container \(max-width:224px\)\{ \.msel\{display:none !important;\} \}/.test(fixes),
-     'the word SELECTED disappears where it does not fit, instead of being cut');
-  ok(/body\.tf-on #sess-card\{display:none !important;\}/.test(fixes),
-     'during an ingest the queue takes the whole column, the history steps aside');
-  const scv = extractFn(REND, 'setCenterView'), tfx = extractFn(REND, 'tfExit');
-  ok(/document\.body\.classList\.toggle\('tf-on', onTf\)/.test(scv) && /document\.body\.classList\.remove\('tf-on'\)/.test(tfx),
-     'and comes back the moment the ingest ends');
+  // 2.18.0: no "SELECTED" word to cut any more. The selected mode is told by
+  // its colour, and to a screen reader by aria-checked. Run on setMode.
+  {
+    const btn = {}; const mk = id => (btn[id] = { classList: { on: false, toggle(c, v){ this.on = v; } }, attrs: {}, setAttribute(k, v){ this.attrs[k] = v; } });
+    const c = vm.createContext({ MODES: ['fast','normal','slow','pro'], MODE: { PRO: 'pro' }, S: {}, persistPrefs(){},
+      document: { getElementById: id => btn[id] || (id.startsWith('mode-') ? mk(id) : { style: {} }) } });
+    vm.runInContext(extractFn(REND, 'setMode'), c);
+    c.setMode('normal', false);
+    ok(btn['mode-normal'].attrs['aria-checked'] === 'true' && btn['mode-slow'].attrs['aria-checked'] === 'false' && btn['mode-normal'].classList.on,
+       'the selected mode is marked for the eye and for a screen reader, the others unmarked');
+    ok(!/class="msel"|>SELECTED</.test(REND), 'and no SELECTED word is left to be cut');
+  }
+  // During an ingest the queue takes the whole column; the tabs come back the
+  // moment it ends. Run on applyCenterView.
+  {
+    const els = {}; const el = id => (els[id] = els[id] || { id, style: {}, classList: { s: new Set(), toggle(c, v){ v ? this.s.add(c) : this.s.delete(c); } }, setAttribute(){} });
+    const body = { classList: { s: new Set(), toggle(c, v){ v ? this.s.add(c) : this.s.delete(c); } } };
+    let painted = 0, vols = 0;
+    const c = vm.createContext({ S: { centerView: 'transfers', centerTab: 'hist', copying: true },
+      document: { getElementById: el, body }, tfPaint: () => painted++, renderVolumes: () => vols++ });
+    vm.runInContext(extractFn(REND, 'applyCenterView'), c);
+    c.applyCenterView();
+    const shown = id => els[id].style.display !== 'none';
+    ok(!shown('ctabs') && !shown('sess-card') && !shown('vols-grid') && shown('tf-head') && body.classList.s.has('tf-on') && painted === 1,
+       'during an ingest the queue takes the whole column, the tabs and the history step aside');
+    c.S.copying = false; c.S.centerView = 'volumes'; c.applyCenterView();
+    ok(shown('ctabs') && shown('sess-card') && !shown('vols-grid') && !shown('tf-head') && !body.classList.s.has('tf-on'),
+       'and come back the moment it ends, on the tab that was open');
+    c.S.centerTab = 'vols'; c.applyCenterView();
+    ok(shown('vols-grid') && !shown('sess-card') && shown('vh-tools') && vols === 1, 'the Volumes tab shows the list and its tools');
+  }
   // 2.15.2: fixed shares cut "CHECKS REMAINING" and "123.4 GB (456.7 GB)"
   // as soon as the column narrowed. Only the file name may be cut.
   ok(/#tf-stats \.sbox\{flex:0 0 auto;\}\s*#tf-stats \.sbox-file\{flex:1 1 0;min-width:0;\}/.test(fixes) &&
@@ -435,7 +490,7 @@ console.log('\nan ingest history line opens on its details');
   vm.runInContext([extractFn(REND, 'fmtReportDur'), extractFn(REND, 'fmtSize'), extractFn(REND, 'fmtSpd'),
                    extractFn(REND, 'mdEscape'), extractFn(REND, 'mdInline'), extractFn(REND, 'mdToHtml'),
                    extractFn(REND, 'sessDetails')].join('\n'), ctx);
-  const html = ctx.sessDetails({ drives:['RAID_SHOOT','NAS_BACKUP'], rec:{
+  const html = ctx.sessDetails({ drives:[{ name:'RAID_SHOOT' }, { name:'NAS_BACKUP' }], rec:{
     date:'24.09.2026 09:12', files:168, bytes:26.4e9, copyMs:40000, v1Ms:30000, v2Ms:0,
     mode:'Secure', operator:'NOAR', cam:'FX6', pp:'SLOG3', note:'Interviews', rclass:'r-ok' } });
   ok(/24\.09\.2026 09:12/.test(html) && />168</.test(html), 'date and time, number of files');
@@ -447,7 +502,7 @@ console.log('\nan ingest history line opens on its details');
   ok(/NOAR · FX6 · SLOG3/.test(html) && /Interviews/.test(html), 'who, which camera, which profile, the note');
   // 2.8.0: the note is markdown, shown formatted, and nothing typed in it can
   // become a tag of the history.
-  const md = ctx.sessDetails({ drives:['X'], rec:{ files:1, bytes:1, note:'**Plateau B** <img src=x onerror=alert(1)>\n- [x] son' } });
+  const md = ctx.sessDetails({ drives:[{ name:'X' }], rec:{ files:1, bytes:1, note:'**Plateau B** <img src=x onerror=alert(1)>\n- [x] son' } });
   ok(/<b>Plateau B<\/b>/.test(md) && /class="task"/.test(md), 'a markdown note is shown formatted');
   ok(!/<img/.test(md) && /&lt;img/.test(md), 'and a tag typed in it stays text');
   const old = ctx.sessDetails({ drives:['X'], rec:{ files:3, bytes:0 } });
@@ -533,25 +588,23 @@ console.log('\nthe session log is read back from the drives, not kept in memory'
   let captured = null;
   const REPORTS = {
     '/Volumes/SHUTTLE_1': { records: [
-      { n:'001', card:'A001', folder:'001_A001', bytes:10, rclass:'r-ok' },
-      { n:'002', card:'B002', folder:'002_B002', bytes:20, rclass:'r-ok' },
+      { n:'001', card:'A001', date:'20.09.2026 21:48', folder:'001_A001', bytes:10, rclass:'r-ok' },
+      { n:'002', card:'B002', date:'20.09.2026 22:05', folder:'002_B002', bytes:20, rclass:'r-ok' },
     ]},
     '/Volumes/NAS': { records: [
-      { n:'001', card:'A001', folder:'001_A001', bytes:10, rclass:'r-ok' },
-      { n:'002', card:'B002', folder:'002_B002', bytes:20, rclass:'r-err' },
+      { n:'001', card:'A001', date:'20.09.2026 21:48', folder:'001_A001', bytes:10, rclass:'r-ok' },
+      { n:'002', card:'B002', date:'20.09.2026 22:05', folder:'002_B002', bytes:20, rclass:'r-err' },
     ]},
   };
   const ctx = vm.createContext({
-    S: { dests: [{ path:'/Volumes/SHUTTLE_1', name:'SHUTTLE_1' }, { path:'/Volumes/NAS', name:'NAS' }] },
-    window: { ingesto: { reportRead: async (p) => REPORTS[p] || null } },
+    S: { dests: [{ path:'/Volumes/SHUTTLE_1', name:'SHUTTLE_1' }, { path:'/Volumes/NAS', name:'NAS' }], historyHidden: [], historyLocal: true },
+    window: { ingesto: { reportRead: async (p) => REPORTS[p] || null, historyLocalRead: async () => [] } },
     document: { getElementById: () => ({ style:{}, textContent:'', innerHTML:'', querySelectorAll: () => [] }) },
     renderSessionLog: (rows) => { captured = rows; },
-    Map, Set, Array, String, Number, Promise, console,
+    Map, Set, Array, String, Number, Promise, Math, Date, Object, console,
   });
   vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx);
-  vm.runInContext(extractFn(REND, 'historyKey'), ctx);
-  // The Drives view: a destination is loaded and nothing else was chosen.
-  vm.runInContext(extractFn(REND, 'historyViewNow') + '\nfunction renderHistoryChoice(){}', ctx);
+  vm.runInContext(['historyKey', 'recDateMs', 'mergeHistory'].map(n => extractFn(REND, n)).join('\n'), ctx);
   vm.runInContext(src, ctx);
 
   await ctx.refreshSessionLog();
@@ -573,18 +626,17 @@ console.log('\nthe session log is read back from the drives, not kept in memory'
   {
     let slow = true;
     const ctx2 = vm.createContext({
-      S: { dests: [{ path:'/Volumes/SHUTTLE_1', name:'SHUTTLE_1' }] },
-      window: { ingesto: { reportRead: async (p) => {
+      S: { dests: [{ path:'/Volumes/SHUTTLE_1', name:'SHUTTLE_1' }], historyHidden: [], historyLocal: true },
+      window: { ingesto: { historyLocalRead: async () => [], reportRead: async (p) => {
         if (slow) await new Promise(r => setTimeout(r, 30));
         return REPORTS[p] || null;
       } } },
       document: { getElementById: () => ({ style:{}, textContent:'', innerHTML:'', querySelectorAll: () => [] }) },
       renderSessionLog: (rows) => { captured = rows; },
-      Map, Set, Array, String, Number, Promise, console, setTimeout,
+      Map, Set, Array, String, Number, Promise, Math, Date, Object, console, setTimeout,
     });
     vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx2);
-    vm.runInContext(extractFn(REND, 'historyKey'), ctx2);
-    vm.runInContext(extractFn(REND, 'historyViewNow') + '\nfunction renderHistoryChoice(){}', ctx2);
+    vm.runInContext(['historyKey', 'recDateMs', 'mergeHistory'].map(n => extractFn(REND, n)).join('\n'), ctx2);
     vm.runInContext(src, ctx2);
 
     captured = null;
@@ -611,7 +663,7 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
 {
   // It is called a history, not a session: it is read from the reports on the
   // drives and survives a restart.
-  ok(/<span class="sess-lbl">INGEST HISTORY<\/span>/.test(REND), 'the card is titled INGEST HISTORY');
+  ok(/id="tab-hist"[^>]*>History</.test(REND), 'its tab is called History');
   ok(!/THIS SESSION/.test(REND), 'and no longer claims to be the current session');
   const btn = tagOf(REND, 'sess-clear');
   ok(/aria-label="[^"]+"/.test(btn), 'the clear button is announced');
@@ -635,11 +687,10 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
     persistPrefs: () => { saved = { hidden: ctx3.S.historyHidden.slice(), at: ctx3.S.historyClearedAt }; },
     // The confirmation window answers what the test says (askConfirm, dialogs.js).
     askConfirm: async () => answer,
-    Map, Set, Array, String, Number, Promise, Date, console,
+    Map, Set, Array, String, Number, Promise, Date, Math, Object, console,
   });
   vm.runInContext('let _sessBusy=false,_sessAgain=false,_sessRows=[];', ctx3);
-  vm.runInContext('function renderHistoryChoice(){}', ctx3);
-  for (const f of ['tr', 'historyKey', 'historyViewNow', 'refreshSessionLog', 'clearIngestHistory', 'restoreIngestHistory'])
+  for (const f of ['tr', 'historyKey', 'recDateMs', 'mergeHistory', 'refreshSessionLog', 'clearIngestHistory', 'restoreIngestHistory'])
     vm.runInContext(extractFn(REND, f), ctx3);
   const settle = () => new Promise(r => setTimeout(r, 20));
 
@@ -648,7 +699,8 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
   ctx3.clearIngestHistory(); await settle();
   ok(shown && shown.length === 0, 'after clearing, none is listed');
   ok(saved && saved.hidden.length === 2 && saved.at, 'what was hidden is saved, so it stays cleared after a restart');
-  ok(calls.every(c => c === 'reportRead'), `only reports were READ, nothing written or deleted (${[...new Set(calls)].join(', ')})`);
+  ok(calls.every(c => c === 'reportRead' || c === 'historyLocalRead'),
+     `only the reports and this computer's history were READ, nothing written or deleted (${[...new Set(calls)].join(', ')})`);
 
   // A card ingested after the clear shows up.
   REP['/Volumes/SHUTTLE_1'].records.push({ n:'003', card:'C003', date:'21.09 09:10', folder:'003_C003', bytes:5, rclass:'r-ok' });
@@ -677,13 +729,14 @@ console.log('\nthe ingest history can be cleared, and nothing on a drive is eras
 console.log('\nthe history says VERIFIED only when the copy was read back (2.9.1)');
 {
   // renderSessionLog() run on three records, its HTML read back.
-  const c = vm.createContext({ S: { historyHidden: [] }, _sessOpen: new Set(), historyKey: r => r.n, historyViewNow: () => 'drives',
+  const c = vm.createContext({ S: { historyHidden: [], dests: [] }, _sessOpen: new Set(), historyKey: r => r.n,
     esc: x => String(x == null ? '' : x).replace(/[&<>"]/g, ''), fmtSize: () => '1 GB', sessDetails: () => '',
-    SESS_ICON: { 'r-ok': '', 'r-err': '', 'r-suspect': '' }, Number, String, Array, Set, Math,
-    document: { getElementById: (id) => (c.__els[id] = c.__els[id] || { innerHTML: '', textContent: '', disabled: false, querySelector: () => null, querySelectorAll: () => [] }) },
+    tr: x => x, trf: (x, v) => x.replace(/\{(\w+)\}/g, (m, k) => String(v[k])),
+    SESS_ICON: { 'r-ok': '', 'r-err': '', 'r-suspect': '' }, Number, String, Array, Set, Math, Date, isNaN,
+    document: { getElementById: (id) => (c.__els[id] = c.__els[id] || { innerHTML: '', textContent: '', disabled: false, style: {}, querySelector: () => null, querySelectorAll: () => [] }) },
     __els: {} });
-  vm.runInContext(extractFn(REND, 'renderSessionLog'), c);
-  const row = (n, modeClass, rclass) => ({ rec: { n, card: 'A' + n, modeClass, rclass: rclass || 'r-ok' }, drives: ['D'] });
+  vm.runInContext(['fmtDay', 'sessDate', 'renderSessionLog'].map(n => extractFn(REND, n)).join('\n'), c);
+  const row = (n, modeClass, rclass) => ({ rec: { n, card: 'A' + n, modeClass, rclass: rclass || 'r-ok' }, drives: [{ name: 'D', present: true }] });
   c.renderSessionLog([row('1', 'm-fast'), row('2', 'm-sizecheck'), row('3', 'm-secure'), row('4', 'm-pro'), row('5', 'm-fast', 'r-err')]);
   const html = c.__els['sess-list'].innerHTML;
   const badges = [...html.matchAll(/>(VERIFIED|COPIED|FAILED|SUSPECT)</g)].map(m => m[1]);
@@ -783,59 +836,37 @@ console.log('\nno code in the markup, and the window refuses inline script');
   ok(unbound.length === 0, 'and every data-js name of the markup is bound' + (unbound.length ? ' : ' + unbound.join(', ') : ''));
 }
 
-console.log('\nwhat a card or a destination brings, shown only once it is there (2.13.0)');
+console.log('\nthe main window of 2.18.0: what is set once per shoot sits in one card');
 {
   const CSS = REND;
-  ok(/body\.no-src #src-info-title, body\.no-src #counter-sec,\s*body\.no-dst #dst-setup\{display:none;\}/.test(CSS),
-     'without a card: no card fields, no counter; without a destination: no folder structure, no templates');
-  ok(/<body class="no-src no-dst">/.test(REND), 'and the window opens that way');
-  ok(/<div id="counter-sec">[\s\S]*?id="counter-auto-btn"/.test(REND), 'the counter is inside what is hidden');
-  ok(/<div id="dst-setup">[\s\S]*?Folder Structure[\s\S]*?id="presets-row"/.test(REND),
-     'so are the folder structure and the templates');
+  const markup = REND.slice(REND.indexOf('<div id="main">'), REND.indexOf('<div id="sum-ov">'));
+  const right = markup.slice(markup.indexOf('id="panel-right"'));
+  ok(/id="folder-card"[\s\S]*?id="next-folder"[\s\S]*?id="cnt-box"[\s\S]*?id="counter-auto-btn"[\s\S]*?id="tpl-sel"[\s\S]*?id="tpl-edit"[\s\S]*?id="launch"/.test(right),
+     'the Folder card, at the bottom of the Destinations column above START: the next folder, the counter, the template menu, Edit');
+  ok(/id="dst-setup"[\s\S]*?Folder Structure[\s\S]*?id="fs-done"[\s\S]*?Preview[\s\S]*?id="tpl-preview"[\s\S]*?id="tpl-box"[\s\S]*?id="ins-btn"[\s\S]*?data-js="add-tok-sep"[\s\S]*?Saved templates[\s\S]*?id="presets-row"/.test(right),
+     'Edit opens the editor in the same column: Preview first, then the template with Insert and /, then the saved templates');
+  ok(/\.fs-editor\{position:absolute;inset:0;/.test(CSS) && /\.panel-right\{position:relative;\}/.test(CSS),
+     'the editor covers the column, at its width, rather than opening a wider panel');
+  ok(!/no-src|no-dst/.test(REND), 'nothing is hidden any more until a card or a destination is loaded: the card is always there');
+  ok(!/id="counter-sec"|id="src-info-title"/.test(REND), 'the separate Counter and Loaded Cards blocks are gone');
   ok(!/id="global-meta-sec"|id="copy-info-title"|id="meta-(cam|model|pp|note)"/.test(REND),
      'no Copy Info block of its own: a loaded card carries its own fields, the defaults live in S');
-  // The class follows the lists, whatever adds or removes a card.
-  const cls = new Set(['no-src', 'no-dst']);
-  const ctx = vm.createContext({ S:{ sources:[], dests:[] }, setTimeout:()=>{}, applyIngestLock:()=>{}, esc:x=>x,
-    getZoneIcon:()=>'', destFolderLines:()=>'',
-    document:{ body:{ classList:{ toggle:(c, v) => v ? cls.add(c) : cls.delete(c) } },
-               getElementById:() => ({ classList:{ toggle(){} }, innerHTML:'', querySelectorAll:()=>[] }) } });
-  vm.runInContext(extractFn(REND, 'renderZoneList'), ctx);
-  ctx.S.sources = [{ name:'A001', path:'/Volumes/A001' }]; ctx.renderZoneList('src');
-  ok(!cls.has('no-src') && cls.has('no-dst'), 'a card in: its fields and the counter appear');
-  ctx.S.dests = [{ name:'RAID', path:'/Volumes/RAID' }]; ctx.renderZoneList('dst');
-  ok(!cls.has('no-dst'), 'a destination in: the folder structure and the templates appear');
-  ctx.S.sources = []; ctx.renderZoneList('src');
-  ok(cls.has('no-src'), 'the last card out: they go again');
   ok(/#center-controls\{margin-top:auto;\}/.test(CSS), 'the copy modes stay at the bottom, the history never moves them');
-  // The two wrappers hide what they hold; shown, they are not boxes, or the
-  // title inside loses the spacing of the column and slides under its card
-  // (2.13.0 to 2.15.0: Counter was half covered).
-  ok(/#counter-sec, #dst-setup\{display:contents;\}\s*body\.no-src #counter-sec, body\.no-dst #dst-setup\{display:none;\}/.test(CSS),
-     'shown, the wrappers leave their children to the column; hidden, they hide them');
-  // One rule for the title of every card: same row, same distance to the card.
-  ok(/\.panel-hd, \.panel-scroll > \.sec-title, #counter-sec > \.sec-title, #dst-setup > \.sec-title, #vols-hd\{\s*display:flex; align-items:center; box-sizing:border-box;\s*min-height:28px; flex-shrink:0; padding:0 4px; margin:0 0 -6px;\s*\}/.test(CSS),
+  // One rule for the title row of every column: same height, same distance to the card.
+  ok(/\.panel-hd, \.panel-scroll > \.sec-title, #vols-hd\{\s*display:flex; align-items:center; box-sizing:border-box;\s*min-height:28px; flex-shrink:0; padding:0 4px; margin:0 0 -6px;\s*\}/.test(CSS),
      'the titles above the cards share one rule: row height, 4 px from the edge, 6 px to the card');
-  // 28 px is a minimum (2.15.2). A fixed height let the ring of the ingest
-  // queue fall on its figures, and the refresh button, gone onto a second
-  // line in French, on the volumes.
+  // 28 px is a minimum (2.15.2): a fixed height let the tools, gone onto a
+  // second line in French, fall on the list.
   { const rule = CSS.slice(CSS.indexOf('.panel-hd, .panel-scroll > .sec-title'));
     ok(!/^[^}]*[^-]height:/.test(rule), 'a title row is never given a fixed height: it grows with what it holds'); }
   ok(/#refresh-btn\{padding:5px 6px;/.test(CSS) && /#refresh-btn \.rfr-ico svg\{width:17px;height:17px;\}/.test(CSS),
      'the refresh button is 28 px high, the height of the row, so the rows stay aligned');
-  ok(/<div class="vh-tools">\s*<button class="pillbtn" id="fb-system">[\s\S]*?id="refresh-btn"[\s\S]*?<\/button>\s*<\/div>/.test(REND) &&
+  ok(/<div class="vh-tools" id="vh-tools">\s*<button class="pillbtn" id="fb-system">[\s\S]*?id="refresh-btn"[\s\S]*?<\/button>\s*<\/div>/.test(REND) &&
      /#vols-hd \.vh-tools\{display:flex;align-items:center;gap:9px;margin-left:auto;\}/.test(CSS),
      'the volume tools wrap as one group, at the right, never one icon alone');
-  ok(/<div class="vh-title">\s*<h2 id="center-title">Mounted Volumes<\/h2>\s*<div class="vcnt" id="vcnt">-<\/div>\s*<div class="vcnt vcnt-hidden" id="vcnt-hidden"[^>]*><\/div>\s*<\/div>/.test(REND) &&
-     /#vols-hd \.vh-title\{display:flex;align-items:center;gap:9px;min-height:28px;\}/.test(CSS),
-     'and the title keeps the height of a title row, so it stays level with the other columns when they wrap');
-  ok(!/<div class="sec-title[^"]*" style="[^"]*padding/.test(REND), 'and none of them carries a spacing of its own in the markup');
-  // Insert and "/" on the title row of Folder Structure, as the icons of
-  // Templates: the card holds the template alone (2.15.1).
-  ok(/<div class="sec-title sec-strong sec-green fs-title">Folder Structure\s*<span style="flex:1"><\/span>\s*<div class="tpl-hd lockable">[\s\S]*?id="ins-btn"[\s\S]*?data-js="add-tok-sep"[\s\S]*?<\/div>\s*<\/div>\s*<div class="tpl-section lockable">\s*<div class="tpl-box" id="tpl-box"/.test(REND),
-     'Insert and / sit on the title row; the card starts with the template');
-  ok(/\.fs-title \.tpl-hd\{position:static;margin:0;gap:6px;text-transform:none;letter-spacing:normal;\}/.test(CSS),
-     'they keep their own lettering, not the title\'s capitals');
+  ok(/<div class="ctabs" id="ctabs" role="tablist">\s*<button class="ctab on" id="tab-vols" role="tab" aria-selected="true">Volumes<span class="ctab-n" id="vcnt">-<\/span><\/button>\s*<button class="ctab" id="tab-hist" role="tab" aria-selected="false">History<span class="ctab-n" id="hcnt"><\/span><\/button>/.test(REND),
+     'the centre column has two tabs, Volumes and History, each with its count');
+  ok(!/<div class="sec-title[^"]*" style="[^"]*padding/.test(REND), 'and no title carries a spacing of its own in the markup');
   ok(!/titlebar-logo/.test(REND), 'the title bar shows the name, without the icon');
 }
 

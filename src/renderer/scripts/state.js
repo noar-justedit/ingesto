@@ -57,7 +57,9 @@ const S = {
   historyLocal:true,        // every ingest is also recorded on this computer
   historyPurge:false,       // entries older than historyPurgeDays are removed at launch
   historyPurgeDays:30,
-  historyView:'drives',     // 'drives' or 'computer': which history the window shows. NEVER saved
+  centerTab:'vols',         // 'vols' or 'hist': the tab of the centre column. NEVER saved
+  volSort:{ by:'name', dir:1 },   // the volume list: 'name' or 'free', 1 or -1
+  colWidths:{ left:0, right:0 },  // the side columns, in px; 0 = the width the window gives (layout.js)
   volumes:[], sources:[], dests:[],
   kioskMode:false, kioskPin:'',
   writeReport:true,

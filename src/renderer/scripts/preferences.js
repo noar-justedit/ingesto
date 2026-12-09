@@ -99,6 +99,10 @@ const SETTINGS = [
   { key:'historyLocal', cat:null, valid: isBool },
   { key:'historyPurge', cat:null, valid: isBool },
   { key:'historyPurgeDays', cat:null, valid: v => Number.isInteger(v) && v >= 1 && v <= 3650 },
+  // The window of this computer: how the volumes are sorted, how wide the two
+  // side columns are (layout.js clamps them to what the window can hold).
+  { key:'volSort', cat:null, valid: v => isPlainObject(v) && (v.by === 'name' || v.by === 'free') && (v.dir === 1 || v.dir === -1) },
+  { key:'colWidths', cat:null, valid: v => isPlainObject(v) && Number.isFinite(v.left) && Number.isFinite(v.right) },
 ];
 
 // The default of each setting: S as state.js creates it, before anything is

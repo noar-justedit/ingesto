@@ -95,17 +95,15 @@ transition:all .15s;white-space:nowrap;flex-shrink:0;}
 .zone-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;}
 .zi{background:var(--bg3);border-radius:var(--rs);padding:6px 8px;
 display:flex;align-items:center;gap:7px;animation:slideIn .18s ease;}
-.zi-icon{width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
-.zi-icon svg{width:20px;height:20px;}
+
 .zi-badge{font-size:10px;font-weight:700;letter-spacing:.03em;padding:2px 7px;border-radius:4px;flex-shrink:0;border:1px solid transparent;}
-.zi-src .zi-badge{background:var(--red-d);color:var(--red);border-color:var(--red-g);}
 .zi-dst .zi-badge{background:var(--green-d);color:var(--green);border-color:var(--green-g);}
 /* A card ingesto could not inspect. Without this the "already ingested" window
    simply never opens, and the silence reads as "this card is new". */
 .zi-dot{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;
 margin-left:6px;border-radius:50%;background:var(--orange-d);color:var(--orange);
 font-size:10px;font-weight:800;vertical-align:middle;cursor:help;}
-.zi-info{flex:1;min-width:0;}
+
 .zi-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .zi-path{font-size:11px;color:var(--text3);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .zi-rm{width:16px;height:16px;border-radius:50%;background:transparent;border:none;
@@ -115,19 +113,16 @@ justify-content:center;transition:all .15s;padding:0;flex-shrink:0;}
 /* ── Sec titles ───────────────────────────────── */
 .sec-title{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
 color:var(--text3);padding:10px 14px 6px;flex-shrink:0;}
-.sec-title.sec-strong{font-size:12px;font-weight:700;letter-spacing:.1em;}
-.sec-title.sec-red{color:var(--red);}
-.sec-title.sec-green{color:var(--green);}
-.sec-title.sec-violet{color:var(--pro);}
+
 /* Info button + modes explanation modal */
 .info-btn{width:16px;height:16px;border:0;background:transparent;color:var(--text3);
 cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;
 flex-shrink:0;transition:color .15s;}
 .info-btn svg{width:16px;height:16px;}
 .info-btn:hover{color:var(--text);}
-#modes-info-ov,#pro-warn-ov,#update-ov,#settings-ov,#verify-progress-ov,#verify-result-ov,#counter-info-ov,#dr-info-ov{display:none;position:fixed;inset:0;z-index:1200;background:rgba(5,6,8,.55);
+#pro-warn-ov,#update-ov,#settings-ov,#verify-progress-ov,#verify-result-ov,#counter-info-ov,#dr-info-ov{display:none;position:fixed;inset:0;z-index:1200;background:rgba(5,6,8,.55);
 backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);align-items:center;justify-content:center;}
-#modes-info-ov.open,#pro-warn-ov.open,#update-ov.open,#settings-ov.open,#verify-progress-ov.open,#verify-result-ov.open,#counter-info-ov.open,#dr-info-ov.open{display:flex;}
+#pro-warn-ov.open,#update-ov.open,#settings-ov.open,#verify-progress-ov.open,#verify-result-ov.open,#counter-info-ov.open,#dr-info-ov.open{display:flex;}
 /* File filter modal internals */
 .ff-cat{display:flex;align-items:center;gap:9px;padding:6px 0 2px;}
 .ff-cat .switch{width:32px;height:19px;}
@@ -183,8 +178,7 @@ box-shadow:0 24px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);}
 .mi-h{font-size:18px;font-weight:700;margin-bottom:4px;}
 .mi-sub{font-size:13px;color:var(--text3);margin-bottom:18px;}
 .mi-row{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid var(--border);}
-.mi-badge{font-size:14px;font-weight:700;padding:4px 11px;border-radius:5px;height:fit-content;
-white-space:nowrap;letter-spacing:.03em;width:fit-content;}
+
 .mi-body{font-size:14px;color:var(--text2);line-height:1.5;}
 .mi-body b{color:var(--text);font-weight:600;}
 .mi-close{width:100%;margin-top:18px;padding:12px;border-radius:var(--rs);border:1px solid var(--border2);
@@ -205,7 +199,7 @@ border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:p
 transition:all .15s;}
 .tpl-io-btn:hover{border-color:var(--border2);color:var(--text);}
 /* Unified source cards (batch list) */
-#src-list{display:none;}
+
 .sic-num{font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--red);
 background:var(--red-d);border:1px solid var(--red-g);border-radius:4px;
 padding:2px 6px;flex-shrink:0;}
@@ -227,7 +221,7 @@ display:flex;flex-direction:column;gap:15px;}
 text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:7px;}
 .modes-row{display:flex;gap:10px;}
 .modes-row .mbtn{flex:1;margin-bottom:0;min-width:0;}
-.modes-row .minfo{overflow:hidden;}
+
 .cc-label.cc-label-neutral{color:var(--text3);font-size:14px;font-weight:600;letter-spacing:.12em;}
 .view-report-btn{padding:3px 10px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;}
 .view-report-btn:hover{border-color:var(--blue);color:var(--blue);}
@@ -235,34 +229,7 @@ text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:7
 border:1px solid var(--border);border-radius:var(--rs);cursor:pointer;font-family:var(--font);
 color:var(--text);transition:all .15s;}
 .mbtn:hover{border-color:var(--border2);background:var(--bg3);}
-/* Selected: coloured border + light tint + soft glow, per mode */
-/* Mode palette. Green and red belong to the RESULT of a transfer (it worked /
-   it failed); the modes take the rest, and the scale means something:
-   FAST grey = no check, SIZE CHECK blue = partial check, SECURE orange =
-   contents verified, PRO violet = verified and the card read back.
-   SIZE CHECK is not green: the mode that does NOT check contents must not
-   wear the colour meaning "verified". */
-#mode-fast.on  {border-color:var(--grey);  background:var(--grey-d);  box-shadow:0 0 0 1px var(--grey) inset;}
-#mode-normal.on{border-color:var(--blue);  background:var(--blue-d);  box-shadow:0 0 0 1px var(--blue) inset;}
-#mode-slow.on  {border-color:var(--orange);background:var(--orange-d);box-shadow:0 0 0 1px var(--orange) inset, 0 6px 20px -10px rgba(242,160,61,.5);}
-#mode-pro.on   {border-color:var(--pro);   background:var(--pro-d);   box-shadow:0 0 0 1px var(--pro) inset, 0 6px 20px -10px rgba(168,128,255,.4);}
-.mbadge-row{display:flex;align-items:center;gap:8px;white-space:nowrap;}
-/* "Selected" reserves its space on every button (visibility, not display) so the
-   three buttons keep strictly identical size whether selected or not */
-.msel{visibility:hidden;font-size:10px;font-weight:800;letter-spacing:.08em;
-text-transform:uppercase;color:var(--text3);}
-.mbtn.on .msel{visibility:visible;}
-#mode-fast.on .msel{color:var(--grey);}
-#mode-normal.on .msel{color:var(--blue);}
-#mode-slow.on .msel{color:var(--orange);}
-#mode-pro.on .msel{color:var(--pro);}
-.minfo{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;}
-.mdesc{font-size:14px;color:var(--text3);text-align:left;}
-.mbadge{font-size:15px;padding:3px 11px;border-radius:4px;font-weight:600;letter-spacing:.04em;}
-.bf{background:var(--grey-d);color:var(--grey);}     /* FAST = grey */
-.bn{background:var(--blue-d);color:var(--blue);}     /* SIZE CHECK = blue */
-.bs{background:var(--orange-d);color:var(--orange);} /* SECURE = orange */
-.bp{background:var(--pro-d);color:var(--pro);}        /* PRO = violet */
+
 /* ── Meta inputs ──────────────────────────────── */
 .mf-label{font-size:14px;color:var(--text3);font-family:var(--font);font-weight:400;margin-bottom:3px;}
 .mf input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:4px;
@@ -385,8 +352,7 @@ transition:background .12s;
 .src-info-header:hover{background:var(--bg3);}
 .src-info-chevron{font-size:13px;color:var(--text3);transition:transform .2s;flex-shrink:0;}
 .src-info-card.open .src-info-chevron{transform:rotate(90deg);}
-.src-info-icon{width:18px;height:18px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
-.src-info-icon svg{width:18px;height:18px;}
+
 .src-info-name{font-size:15px;font-weight:600;flex:1;min-width:0;
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .src-info-body{display:none;padding:8px 10px;border-top:1px solid var(--border);
@@ -410,8 +376,7 @@ transition:border-color .15s;-webkit-user-select:text;user-select:text;
 .sif-textarea:focus{border-color:rgba(255,255,255,.18);}
 .sif-textarea::placeholder{color:var(--text3);}
 /* ── Counter field ─────────────────────────────── */
-.counter-row{display:flex;align-items:flex-start;gap:6px;margin-top:2px;}
-.counter-val-wrap{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;}
+
 .counter-val{
 width:100%;
 background:var(--bg2);border:1px solid var(--border);border-radius:4px;
@@ -531,12 +496,12 @@ transition:color .15s,opacity .15s;opacity:.85;flex-shrink:0;}
 #vols-hd{padding:14px 18px 10px;border-bottom:1px solid var(--border);
 display:flex;align-items:center;gap:9px;flex-shrink:0;flex-wrap:wrap;row-gap:8px;}
 #vols-hd > *{flex:0 0 auto;}
-#vols-hd .vh-title{display:flex;align-items:center;gap:9px;min-height:28px;}
+
 #vols-hd .vh-tools{display:flex;align-items:center;gap:9px;margin-left:auto;}
 #vols-hd h2{white-space:nowrap;}
 #vols-hd h2{font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);}
 .vcnt{font-size:13px;color:var(--text3);background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1px 7px;}
-.vcnt.vcnt-hidden{color:var(--red);background:var(--red-d);border-color:var(--red-g);}
+
 /* 28 px high (17 px icon): the height of a title row, see "The title of a card". */
 #refresh-btn{padding:5px 6px;background:transparent;border:0;
 border-radius:7px;color:var(--text3);cursor:pointer;
@@ -637,9 +602,7 @@ padding:3px 8px;border-radius:5px;white-space:nowrap;}
 .tf-chip.queued{background:rgba(255,255,255,.06);color:var(--text3);}
 .tf-chip.copied{background:rgba(53,201,139,.10);color:var(--green);}
 .tf-chip.err{background:rgba(242,85,90,.15);color:var(--red);}
-.tf-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:6px;}
-.tf-bar.thin{height:4px;}
-.tf-bar i{display:block;height:100%;border-radius:3px;transition:width .2s linear;}
+
 .tf-ft{display:flex;justify-content:space-between;gap:12px;font-size:11px;
 color:var(--text3);font-family:var(--mono);}
 .tf-file{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -650,26 +613,8 @@ color:var(--text3);font-family:var(--mono);}
 .tf-kids{padding:8px 0 0 16px;display:flex;flex-direction:column;gap:7px;}
 .tf-kid{border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.02);padding:8px 11px;}
 .tf-dot{width:5px;height:5px;border-radius:50%;background:var(--text3);flex:0 0 auto;}
-/* Global queue ring, first item in the header — left of the TRANSFERS title.
-   60 px: at 38 px the figure inside is unreadable beyond arm's length, which
-   is exactly the distance the operator watches it from. */
-.tf-ring{display:flex;align-items:center;gap:11px;margin-right:6px;flex:0 0 auto;}
-.tf-ring .rl{white-space:nowrap;}
-.tf-ring .rw{position:relative;width:84px;height:84px;flex:0 0 auto;}
-.tf-ring svg{transform:rotate(-90deg);}
-.tf-ring .rp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
-/* The -90° above is for the ARC, so that it starts at twelve o'clock. The tick
-   drawn inside the ring must not inherit it, or the check lies on its side. */
-.tf-ring .rp svg{transform:none;}
-.tf-ring .rl{font-size:10.5px;color:var(--text3);line-height:1.5;}
-/* The queue title lives here: separate TRANSFERS and QUEUE headings would say
-   the same thing twice, so one heading carries both, and the count. */
-.tf-ring .rl b{display:block;font-size:14px;font-weight:600;letter-spacing:.12em;
-text-transform:uppercase;color:var(--text3);}
-.tf-ring .rl span{font-family:var(--mono);}
-/* Per-card figure: the whole card, copy and verification. The bar below shows
-   the phase. Wide enough for "100%", so the name never moves. */
+/* Per-card figure: the whole card, copy and verification; the fill behind
+   the card shows the phase. Wide enough for "100%", so the name never moves. */
 .tf-cpct{flex:0 0 auto;min-width:52px;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;
 letter-spacing:-.02em;display:flex;align-items:center;}
 .tf-kpct{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
@@ -697,25 +642,7 @@ stroke-linecap:round;stroke-linejoin:round;}
 body.ingesting .lockable{opacity:.55;pointer-events:none;user-select:none;}
 #vols-grid::-webkit-scrollbar{width:4px;}
 #vols-grid::-webkit-scrollbar-thumb{background:var(--bg4);}
-.vc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);
-padding:12px 10px 9px;cursor:grab;transition:all .2s;
-display:flex;flex-direction:column;align-items:center;gap:7px;min-height:120px;position:relative;}
-body.win32 .vc, body.linux .vc{cursor:pointer;}
-.vc:hover{border-color:var(--border2);background:var(--bg3);transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.4);}
-.vc:active{transform:scale(.96);cursor:grabbing;}
-.vc.dragging{opacity:.3;}
-.vc.vc-hidden{opacity:.5;border-style:dashed;}
-.vc.vc-hidden:hover{opacity:.85;}
-.vc-tag.tag-hidden{background:var(--bg3);color:var(--text3);}
-.vc-icon{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-.vc-icon svg{width:100%;height:100%;}
-.vc-name{font-size:14px;font-weight:500;text-align:center;line-height:1.3;word-break:break-word;max-width:100%;}
-.vc-meta{font-size:13px;color:var(--text3);font-family:var(--mono);}
-.vc-cam{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--blue);
-margin:2px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
-.vc-bar{width:100%;height:2px;background:var(--bg4);border-radius:1px;overflow:hidden;margin-top:auto;}
-.vc-fill{height:100%;border-radius:1px;background:var(--text3);}
-.vc-tag{position:absolute;top:8px;right:8px;font-size:10px;padding:2px 7px;border-radius:4px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;border:1px solid transparent;}
+
 .tag-src{background:var(--red-d);color:var(--red);border-color:var(--red-g);}
 .tag-dst{background:var(--green-d);color:var(--green);border-color:var(--green-g);}
 /* ── Progress ─────────────────────────────────── */
@@ -911,7 +838,6 @@ body.win32 .win-controls, body.linux .win-controls { display:flex; }
 .win-btn.close:hover { background:#e81123; color:#fff; }
 .win-btn svg { pointer-events:none; }
 
-
 /* ── Volume / template-memory context menus ──────────────────────────── */
 .win-vol-ctx{
   background:var(--bg3);border:1px solid var(--border2);font-family:var(--font);
@@ -1092,9 +1018,9 @@ html,body{background:var(--page);}
 @media (max-width:1300px){ #main{grid-template-columns:310px 1fr 330px;}
   /* Le nom du mode passe avant sa description : coupe, il ne veut plus rien
      dire, alors que la description peut se lire sur trois lignes. */
-  .mbadge{font-size:10px;padding:2px 6px;letter-spacing:.04em;}
-  .mdesc{font-size:11px;}
-  .msel{display:none;} }
+  
+  
+   }
 .panel-left{border-right:none;}
 .panel-right{border-left:none;}
 .panel{overflow:visible;}
@@ -1119,7 +1045,6 @@ html,body{background:var(--page);}
 /* Un titre de section colle a la carte qu il annonce, en petit et en gris. */
 .sec-title{font-size:10px;font-weight:700;letter-spacing:.14em;
   color:var(--text3);text-transform:uppercase;padding:0 4px;margin:0 0 -6px;}
-.sec-title.sec-red,.sec-title.sec-green,.sec-title.sec-violet{color:var(--text3);}
 
 /* La liste des cartes chargees n est pas une carte : ce sont ses enfants qui
    en sont, sinon une carte se retrouve dans une carte. */
@@ -1135,7 +1060,7 @@ html,body{background:var(--page);}
   overflow-y:auto;}
 #vols-grid::-webkit-scrollbar{width:8px;}
 #vols-grid::-webkit-scrollbar-thumb{background:#2a2d36;border-radius:8px;}
-.vc{background:var(--ins);border:none;border-radius:11px;}
+
 /* Deux rangees de volumes, puis la carte defile sur elle-meme : une tuile
    fait 120, l ecart 10, la carte 13 de marge en haut et en bas. Une lichette
    de la troisieme rangee depasse, et c est ce qui dit qu il y a une suite. */
@@ -1146,11 +1071,6 @@ html,body{background:var(--page);}
    the history appearing with a destination never moves them. */
 #center-controls{margin-top:auto;}
 
-/* What only means something once a card or a destination is there. Without a
-   card: no card fields and no counter; without a destination: no folder
-   structure and no templates. renderZoneList sets the two classes. */
-body.no-src #src-info-title, body.no-src #counter-sec,
-body.no-dst #dst-setup{display:none;}
 .modes{padding:0;gap:9px;}
 .mbtn{background:var(--ins);border:none;border-radius:11px;}
 
@@ -1163,7 +1083,7 @@ body.no-dst #dst-setup{display:none;}
 #sess-card{background:var(--card);border-radius:14px;padding:13px;
   flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
 .sess-hd{display:flex;align-items:center;gap:9px;margin-bottom:12px;flex-shrink:0;}
-.sess-lbl{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);}
+
 .sess-sum{font-family:var(--mono);font-size:11px;color:var(--text3);}
 .sess-clear{width:26px;height:26px;display:flex;align-items:center;justify-content:center;
   background:var(--ins);border:none;border-radius:7px;color:var(--text3);cursor:pointer;flex-shrink:0;}
@@ -1255,7 +1175,7 @@ body.no-dst #dst-setup{display:none;}
 .sic-sub{padding:0 13px 10px 13px;}
 .sic-preview{font-size:11px;color:var(--green);}
 .src-info-body{border-top:none;padding:0 13px 13px;flex-direction:column;gap:10px;}
-.sif-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+
 .sif-label{display:flex;align-items:center;height:12px;line-height:12px;gap:6px;
   font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);margin-bottom:6px;}
 .sif-mk{flex-shrink:0;display:block;}
@@ -1311,10 +1231,7 @@ body.no-dst #dst-setup{display:none;}
 
 /* Le bloc compteur devient une carte lui aussi. Il est ecrit en HTML sans
    classe a lui, d ou le :has() qui le designe par ce qu il contient. */
-.panel-left .lockable:has(> .counter-row){
-  background:var(--card);border-radius:14px;padding:13px;margin:0;
-}
-.counter-val-wrap{flex-grow:1;}
+
 .counter-pm,.counter-reset{border-radius:9px;}
 
 /* Meme regle pour les petits controles : un fond creux, jamais un contour.
@@ -1362,7 +1279,6 @@ body.no-dst #dst-setup{display:none;}
 .drop-zone.src-z.dz-empty .dz-hint{color:#e7a0a2;}
 .drop-zone.dst-z.dz-empty .dz-hint{color:#8fd9b6;}
 
-
 /* 2. Le focus clavier a son propre repere : les regles de base posent
    outline:none, et la peau retire les bordures qui le porteraient. */
 input:focus-visible, textarea:focus-visible, .fld:focus, .k-input:focus,
@@ -1384,8 +1300,7 @@ button:focus-visible, .mem-item:focus-visible, .src-info-header:focus-visible,
 #save-name-overlay .sno-card, #save-name-overlay > div{border-radius:18px;}
 
 /* 9. Le balai de Copy Info, a droite du titre, comme la gomme de l historique. */
-.ci-title{display:flex;align-items:center;gap:8px;}
-.ci-title > span{flex-grow:1;}
+
 .ci-clear{width:24px;height:24px;display:flex;align-items:center;justify-content:center;
   background:var(--ins);border:none;border-radius:7px;color:var(--text3);cursor:pointer;flex-shrink:0;padding:0;}
 .ci-clear:hover{color:var(--text);}
@@ -1413,19 +1328,6 @@ body.ingesting .ci-clear{opacity:.35;pointer-events:none;}
 ::-webkit-scrollbar-thumb:hover{background:#3a3e4a;}
 ::-webkit-scrollbar-corner{background:transparent;}
 
-/* 5. Le mot SELECTED du mode choisi serait coupe ("SELECTEI") sur tout ecran
-   de moins de ~1780 px : le bouton mesure 171 px a 1500 px de large, et
-   SIZE CHECK + SELECTED en demandent 184 sans les marges. Le mode choisi est
-   deja dit par son contour, sa teinte et son halo : quand le mot ne tient
-   pas, il s efface au lieu d etre coupe. Mesure sur le bouton lui-meme, pas
-   sur la fenetre, pour suivre aussi les colonnes laterales. */
-.modes-row .mbtn{container-type:inline-size;}
-@container (max-width:224px){ .msel{display:none !important;} }
-
-/* 6. Pendant un ingest, la file prend toute la colonne : l historique n a
-   rien a faire sous elle, et il la reduirait a une lucarne. */
-body.tf-on #sess-card{display:none !important;}
-
 /* 7. The figures of the queue are never cut. Each box is as wide as what it
    shows; the name of the file being copied takes what is left, and it is
    the only one that may end in "…". Boxes of fixed shares cut "CHECKS
@@ -1452,14 +1354,14 @@ body.tf-on #sess-card{display:none !important;}
    Le bouton Profile reprend exactement le remplissage du champ voisin, sinon
    la ligne a deux hauteurs. */
 .row3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 88px;gap:8px;}
-.sif-grid.row3{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 88px;gap:8px;}
+
 .k-body .row3{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 112px;gap:10px;}
 .row3 > *{min-width:0;}
 .row3 .mf-label,.row3 .sif-label,.row3 .k-lbl{white-space:nowrap;overflow:hidden;}
 .pp-btn{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;
   background:var(--ins);color:var(--text);font-family:var(--font);font-size:15px;line-height:normal;border-radius:8px;}
 .mf .pp-btn{padding:8px 8px 8px 11px;}
-.sif-grid .pp-btn{padding:4px 6px 4px 7px;}
+
 .k-field .pp-btn{padding:13px 12px 13px 14px;border-radius:10px;}
 .pp-btn:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);}
 .pp-btn:focus-visible,.pp-btn[aria-expanded="true"]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
@@ -1544,8 +1446,6 @@ textarea.mdn-src::placeholder{color:#6f757f;}
 .mdn[data-mode="rich"] .mdn-src,.mdn[data-mode="md"] .mdn-ed{display:none !important;}
 .mdn-ft{display:flex;justify-content:flex-end;padding:0 10px 6px;font-family:var(--mono);font-size:10px;color:#6f757f;}
 
-
-
 /* Folder Names (Settings): a list of two choices. The active one is the only
    one on a surface, with the green check (charter, Lists). */
 .nm-intro{margin-left:0;}
@@ -1577,13 +1477,7 @@ html:not([lang^="zh"]) .nm-zh{display:none;}
 
 /* History: the two views beside the title (the active one on a surface), a
    drive that is gone, and the export window. */
-.sess-src{display:flex;gap:2px;margin-left:6px;}
-.ss-opt{all:unset;cursor:pointer;font-size:11px;font-weight:600;color:var(--text3);padding:4px 10px;border-radius:7px;}
-.ss-opt:hover{color:var(--text2);}
-.ss-opt.on{background:var(--ins);color:var(--text);}
-.ss-opt:disabled{opacity:.4;cursor:default;}
-.ss-opt:focus-visible{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
-.sess-drives.gone{opacity:.45;text-decoration:line-through;}
+
 .sess-rev-off{width:26px;flex-shrink:0;}
 #sess-export{background:var(--ins);border:none;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;flex-shrink:0;}
 #sess-export:hover{color:var(--text);}
@@ -1604,41 +1498,28 @@ html:not([lang^="zh"]) .nm-zh{display:none;}
 .hist-unit{margin:0;}
 
 /* ── The title of a card ─────────────────────────────────────────────────────
-   One rule for every title that sits above a card (Sources, Loaded Cards,
-   Counter, Mounted Volumes, Destinations, Folder Structure, Templates): the
+   One rule for every title row above a column (Sources, the Volumes and
+   History tabs, Destinations): the
    same row height whether or not it carries buttons, the same 4 px from the
    left edge of its card, and the same 6 px between the row and the card.
    28 px is a minimum, not a height: a row grows with what it holds when it
-   needs more (the ring of the ingest queue, buttons gone onto a second line)
+   needs more (the bar of the ingest queue, buttons gone onto a second line)
    instead of letting it fall on the card below. What sits in a title row is
    28 px high at most, so the rows stay aligned the rest of the time.
-   The titles written inside a card (Ingest History, Copy Mode) are not
-   concerned. */
-.panel-hd, .panel-scroll > .sec-title, #counter-sec > .sec-title, #dst-setup > .sec-title, #vols-hd{
+   The titles written inside a card (Copy Mode, Folder) are not concerned. */
+.panel-hd, .panel-scroll > .sec-title, #vols-hd{
   display:flex; align-items:center; box-sizing:border-box;
   min-height:28px; flex-shrink:0; padding:0 4px; margin:0 0 -6px;
 }
 /* The column header is followed by the column itself, not by a 12 px gap. */
 .panel-hd{margin:0 0 6px;}
-/* The three columns start at the same height: Sources, Mounted Volumes and
+/* The three columns start at the same height: Sources, the tabs and
    Destinations on one line, their first cards on one line. */
 #center{padding-top:0;}
-/* The two wrappers exist to hide what they hold (no card: no counter; no
-   destination: no folder structure). Shown, they must not be boxes: their
-   children are the items of the column, spaced like the others. */
-#counter-sec, #dst-setup{display:contents;}
-body.no-src #counter-sec, body.no-dst #dst-setup{display:none;}
 
 /* Insert and "/" sit on the title row of Folder Structure, as the icons of
    Templates sit on theirs: the card below holds the template alone. The
    menu opens under the row, as wide as the column. */
-.fs-title{position:relative;gap:8px;}
-.fs-title .tpl-hd{position:static;margin:0;gap:6px;text-transform:none;letter-spacing:normal;}
-.fs-title .tipwrap:first-child{position:static;}
-.fs-title .tpl-ins, .fs-title .tpl-slash{background:var(--ins);height:25px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;}
-.fs-title .tpl-ins{color:var(--text2);}
-.fs-title .tpl-ins:hover{color:var(--text);}
-.fs-title .ins-menu{top:calc(100% + 4px);}
 
 /* The end-of-ingest window of a stopped ingest: Resume, left of OK, the same
    size. Green text, the colour of what moves a card forward (Start), on a
@@ -1646,3 +1527,222 @@ body.no-src #counter-sec, body.no-dst #dst-setup{display:none;}
 .sum-resume{width:190px;padding:10px;border-radius:var(--rs);border:1px solid rgba(53,201,139,.5);
   background:var(--bg3);color:var(--green);font-family:var(--font);font-size:18px;font-weight:700;cursor:pointer;transition:all .15s;}
 .sum-resume:hover{background:var(--green-d);}
+
+/* ════════════════════════════════════════════════════════════════════════
+   2.18.0: the main window, made lighter (maquette validated by Noar)
+   ════════════════════════════════════════════════════════════════════════
+   Sources | Volumes and History | Destinations, the two side columns
+   resizable (layout.js). What is set once per shoot (template, counter) is
+   one card at the bottom of the right column; what is set per card stays
+   folded until it is opened. */
+#main{grid-template-columns:var(--col-left,376px) 12px minmax(0,1fr) 12px var(--col-right,396px);gap:0;padding:4px 14px 14px;}
+@media (max-width:1500px){ #main{grid-template-columns:var(--col-left,336px) 10px minmax(0,1fr) 10px var(--col-right,356px);padding:4px 10px 10px;} }
+@media (max-width:1300px){ #main{grid-template-columns:var(--col-left,300px) 10px minmax(0,1fr) 10px var(--col-right,330px);} }
+/* The gap between two columns: invisible, a thin line under the pointer. */
+.col-split{cursor:col-resize;position:relative;}
+.col-split::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:1px;background:transparent;transition:background .15s;}
+.col-split:hover::after,.col-split.drag::after{background:rgba(255,255,255,.18);}
+body.col-resizing{cursor:col-resize;user-select:none;}
+body.col-resizing *{cursor:col-resize !important;}
+
+/* Column heads: the count beside the title, tools at the right. */
+.panel-hd{display:flex;align-items:center;gap:8px;min-height:28px;}
+.hd-n{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--card);border-radius:10px;padding:1px 7px;}
+.hd-n:empty{display:none;}
+.hd-sp{flex:1;}
+.panel-hd .ci-clear{margin:0;}
+
+/* Drop zones: large and centred while the column is empty, one line after. */
+.drop-zone .dz-ico{display:none;flex:0 0 auto;}
+.drop-zone.dz-empty{flex-direction:column;justify-content:center;gap:12px;padding:40px 14px;text-align:center;}
+.drop-zone.dz-empty .dz-ico{display:block;}
+.drop-zone.src-z .dz-ico{color:var(--red);}
+.drop-zone.dst-z .dz-ico{color:var(--green);}
+.drop-zone.dz-empty .dz-hint{flex:0 0 auto;font-size:16px;font-weight:600;color:var(--text) !important;}
+.drop-zone:not(.dz-empty){padding:12px 14px;}
+
+/* ① Loaded cards. Folded: three lines. Unfolded: one setting per line. */
+.src-info-card{position:relative;overflow:hidden;}
+.src-info-header{align-items:flex-start;gap:8px;padding:12px 13px 0;}
+.src-info-chevron{font-size:10px;margin-top:4px;color:var(--text4,#6f757f);}
+.src-info-name{font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;}
+.sic-note{color:var(--text3);margin-top:2px;display:inline-flex;}
+.sic-note[hidden]{display:none;}
+.src-info-header .sic-rm{margin-left:0;flex:0 0 auto;}
+.src-info-header .zi-dot{margin-top:2px;}
+.sic-sub{padding:7px 13px 12px 31px;}
+.sic-line{display:flex;align-items:center;gap:8px;}
+.sic-line .sic-num{font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--red);background:#f2555a26;padding:2px 6px;border-radius:4px;}
+.sic-line .sic-facts{margin-top:0;}
+.sic-preview{margin-top:6px;white-space:normal;overflow:visible;word-break:break-all;line-height:1.45;}
+.src-info-card .mdn-ed{min-height:70px;}
+.sic-preview::before{content:'→ ';color:var(--text3);}
+.src-info-body{padding:0 13px 13px 31px;}
+.sic-files{font-family:var(--mono);font-size:11px;color:var(--text3);}
+.sic-files:empty{display:none;}
+.sif-plist{display:grid;grid-template-columns:78px minmax(0,1fr);gap:6px 10px;align-items:center;}
+.sif-plist .sif-label{height:auto;line-height:1.3;margin:0;font-size:12px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--text3);}
+.sif-plist .sif-input{width:100%;}
+/* The formatting bar of the notes appears while they are being written. */
+.src-info-card .mdn-tb{display:none;}
+.src-info-card .mdn:focus-within .mdn-tb{display:flex;}
+/* During an ingest a card fills with the colour of its phase (setFill). */
+.src-info-card.running .src-info-chevron,.src-info-card.running .sic-rm{visibility:hidden;}
+.src-info-card > *:not(.fillbar){position:relative;z-index:1;}
+
+/* The fill of a card: a layer as wide as the card has gone. Scaled, so it
+   glides between two progress events. */
+.fillbar{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);pointer-events:none;z-index:0;
+  background:transparent;transition:transform .2s linear,background-color .4s;}
+.fillbar.ph-copy,.fillbar.ph-copied{background:#35c98b2e;}
+.fillbar.ph-verify{background:#4d90f02e;}
+.fillbar.ph-source{background:#a880ff2e;}
+.fillbar.ph-done{background:#35c98b24;}
+.fillbar.ph-err{background:#f2555a2e;}
+
+/* Centre: two tabs; the queue in their place during an ingest. */
+#vols-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.ctabs{display:flex;gap:4px;}
+.ctab{display:flex;align-items:center;gap:7px;font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--text3);background:transparent;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;}
+.ctab:hover{color:var(--text2);}
+.ctab.on{color:var(--text);background:var(--card);}
+.ctab-n{font-family:var(--mono);font-size:10px;letter-spacing:0;color:var(--text3);background:var(--ins);border-radius:10px;padding:1px 7px;}
+.ctab-n:empty{display:none;}
+#vols-hd .vh-tools{margin-left:auto;}
+#vols-hd > .tf-head{flex:1 1 100%;display:flex;flex-direction:column;gap:9px;}
+.tfh-row{display:flex;align-items:baseline;gap:14px;}
+.tfh-row b{font-family:var(--font-display);font-size:13px;letter-spacing:.12em;color:var(--text3);font-weight:700;}
+.tfh-row span{font-family:var(--mono);font-size:11px;color:var(--text3);}
+.tfh-row .tfh-pct{margin-left:auto;font-family:var(--font);font-size:20px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums;display:flex;align-items:center;}
+.tfh-bar{height:8px;border-radius:4px;background:var(--card);overflow:hidden;}
+.tfh-bar i{display:block;height:100%;width:100%;border-radius:4px;background:var(--green);transform-origin:left center;transform:scaleX(0);transition:transform .2s linear;}
+
+/* The volume list, grouped by kind, sorted by name or free space. */
+#vols-grid.vlist{display:flex;flex-direction:column;gap:6px;grid-template-columns:none;max-height:none;flex:1 1 auto;min-height:0;}
+.vl-head{display:grid;grid-template-columns:28px minmax(0,1fr) 170px;gap:12px;padding:0 12px 2px;align-items:center;}
+.vl-head button{background:none;border:none;font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-align:left;padding:2px 0;cursor:pointer;white-space:nowrap;}
+.vl-head button:hover{color:var(--text2);}
+.vl-group{font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--text3);padding:10px 12px 0;display:flex;gap:8px;align-items:center;}
+.vl-group span{font-family:var(--mono);letter-spacing:0;color:var(--text3);opacity:.7;}
+.vl-row{display:grid;grid-template-columns:28px minmax(0,1fr) 170px;gap:12px;align-items:center;padding:9px 12px;border-radius:11px;background:var(--ins);cursor:grab;}
+.vl-row:hover{background:#121419;}
+.vl-row.dragging{opacity:.4;}
+.vl-row.vl-sys,.vl-row.vl-hidden{opacity:.55;}
+.vl-ico{display:flex;align-items:center;justify-content:center;}
+.vl-main{min-width:0;}
+.vl-name{display:flex;align-items:center;gap:7px;min-width:0;font-size:13.5px;font-weight:600;}
+.vl-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.vl-tag{flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;}
+.vl-tag.tag-src{color:var(--red);background:#f2555a26;}
+.vl-tag.tag-dst{color:var(--green);background:#35c98b26;}
+.vl-tag.tag-hidden{color:var(--text3);background:#8b909b26;}
+.vl-meta{font-family:var(--mono);font-size:10.5px;color:var(--text3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.vl-meta:empty{display:none;}
+.vl-free{display:flex;flex-direction:column;gap:5px;font-family:var(--mono);font-size:11px;color:var(--text3);}
+.vl-bar{height:4px;border-radius:2px;background:#1f222a;overflow:hidden;}
+.vl-bar i{display:block;height:100%;background:var(--text3);}
+
+/* History: one list. */
+.sess-cols,.sess-row{display:grid;grid-template-columns:10px 15px 34px minmax(60px,140px) minmax(90px,2fr) minmax(40px,1fr) 78px 66px 22px;gap:10px;align-items:center;}
+.sess-cols{padding:0 12px 6px;font-size:9.5px;font-weight:700;letter-spacing:.14em;color:var(--text3);}
+.sess-cols > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* A narrow centre column drops the drives from the line: they stay in its
+   details (DESTINATIONS), where nothing is cut. */
+@container center (max-width:640px){
+  .sess-cols,.sess-row{grid-template-columns:10px 15px 34px minmax(60px,120px) minmax(70px,1fr) 78px 66px 22px;}
+  .sess-cols > span:nth-child(6),.sess-row > .sess-drives{display:none;}
+}
+.sess-row > *{min-width:0;}
+.sess-name{width:auto;}
+.sess-row .sess-chev{margin-right:0;}
+.sess-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* The folder (the user's, never translated) and the tag "other computer"
+   (translated) side by side. */
+.sess-fcell{display:flex;align-items:center;gap:6px;min-width:0;}
+.sess-other{flex:0 0 auto;white-space:nowrap;font-family:var(--font);font-size:10px;color:var(--blue);background:#4d90f01f;border-radius:4px;padding:1px 5px;}
+.sess-drives{display:flex;gap:5px;flex-wrap:wrap;}
+.sess-drv{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;background:var(--card);color:var(--text3);opacity:.65;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sess-drv.on{color:var(--text2);opacity:1;}
+.sess-date{font-family:var(--mono);font-size:11px;color:var(--text3);white-space:nowrap;}
+.sess-state{justify-self:end;font-size:9px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;}
+.sess-ft{font-size:11.5px;color:var(--text3);padding-top:12px;}
+#sess-export:disabled{opacity:.4;cursor:default;}
+
+/* ③ Copy mode: four buttons, what each does over its (i). */
+.modes-row{gap:4px;background:var(--ins);border-radius:11px;padding:4px;margin-top:10px;}
+.modes-row .mbtn{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;border-radius:8px;background:transparent;
+  font-size:12.5px;font-weight:700;letter-spacing:.04em;color:var(--text3);border:none;min-width:0;white-space:nowrap;}
+.modes-row .mbtn:hover{background:transparent;color:var(--text2);}
+.modes-row .mbtn.on{background:var(--card);}
+/* The selected mode: the colour of its name on a raised button, no frame.
+   Green and red belong to the RESULT of a transfer (it worked / it failed);
+   the modes take the rest, and the scale means something: FAST grey = no
+   check, SIZE CHECK blue = partial check, SECURE orange = contents verified,
+   PRO violet = verified and the card read back. SIZE CHECK is not green: the
+   mode that does NOT check contents must not wear the colour of "verified". */
+.mbtn.mb-fast.on{color:var(--grey);}
+.mbtn.mb-normal.on{color:var(--blue);}
+.mbtn.mb-slow.on{color:var(--orange);}
+.mbtn.mb-pro.on{color:var(--pro);}
+.m-inf{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;font-size:9.5px;font-weight:800;
+  font-family:Georgia,serif;font-style:italic;letter-spacing:0;color:var(--text3);box-shadow:inset 0 0 0 1.2px currentColor;cursor:help;}
+.m-inf:hover,.m-inf:focus{color:var(--text);outline:none;}
+#mode-tip{position:fixed;z-index:9000;width:380px;max-width:calc(100vw - 16px);background:var(--raise,#1b1d24);border-radius:12px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6);padding:12px 14px;font-size:12.5px;line-height:1.55;color:var(--text2);pointer-events:none;display:none;}
+#mode-tip.on{display:block;}
+#mode-tip b{color:var(--text);}
+
+/* Destinations, then the Folder card and START at the bottom. */
+.panel-right{position:relative;}
+.zone-list .zi.zi-dst{display:block;}
+.zi-top{display:flex;align-items:center;gap:8px;}
+.zi-top .zi-name{flex:1;min-width:0;}
+.zi-bar{height:4px;border-radius:2px;background:#1f222a;overflow:hidden;margin-top:7px;}
+.zi-bar i{display:block;height:100%;background:var(--green);}
+.zi-free{font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:5px;}
+.folder-card{background:var(--card);border-radius:14px;padding:13px;margin:12px 2px 0;flex:0 0 auto;}
+.fc-title{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;}
+.fc-prev{background:var(--ins);border-radius:11px;padding:10px 12px;margin-top:10px;}
+.fc-lbl{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;margin-bottom:6px;}
+.fc-name{font-family:var(--mono);font-size:12.5px;color:var(--green);word-break:break-all;line-height:1.6;}
+.cnt-chip{font-family:var(--mono);font-size:12.5px;color:var(--text);background:var(--card);border:none;border-radius:5px;padding:0 5px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);cursor:pointer;}
+.cnt-chip:hover{box-shadow:inset 0 0 0 1px var(--green);}
+.cnt-box{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap;}
+.cnt-box .counter-val{width:64px;text-align:center;}
+#counter-max-info{font-family:var(--mono);font-size:10.5px;color:var(--text3);}
+.fc-row{display:flex;gap:8px;margin-top:10px;position:relative;}
+.tpl-sel{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--ins);border-radius:9px;padding:8px 11px;cursor:pointer;}
+.tpl-sel .k{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;}
+.tpl-sel .v{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.tpl-sel .car{margin-left:auto;color:var(--text3);font-size:10px;}
+.tpl-menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:60;background:var(--raise,#1b1d24);border-radius:12px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6);padding:6px;display:none;}
+.tpl-menu.open{display:block;}
+.tm-it{position:relative;padding:8px 30px 8px 11px;border-radius:8px;cursor:pointer;}
+.tm-it:hover,.tm-it:focus{background:#252832;outline:none;}
+.tm-it.dim{cursor:default;color:var(--text3);}
+.tm-it.dim:hover{background:transparent;}
+.tm-name{font-size:13px;font-weight:600;}
+.tm-motif{font-family:var(--mono);font-size:10.5px;color:var(--text3);margin-top:3px;overflow-wrap:anywhere;line-height:1.4;}
+.tm-ck{position:absolute;right:11px;top:9px;color:var(--green);}
+#launch{padding:12px 2px 0;}
+/* The template editor, over the column, at its width. */
+.fs-editor{position:absolute;inset:0;z-index:40;background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:14px;overflow:auto;}
+.fs-editor[style*="display: none"],.fs-editor[style*="display:none"]{display:none;}
+.fs-hd{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;}
+#fs-done{color:var(--green);}
+.fs-lbl{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;}
+.fs-editor .tpl-section,.fs-editor .memory-list{background:transparent;padding:0;}
+.fs-editor .tpl-hd{justify-content:flex-start;margin:8px 0 0;}
+.fs-editor .tpl-preview{background:var(--ins);border-radius:11px;padding:11px 12px;font-size:13px;overflow-wrap:anywhere;}
+/* The queue cards and their destinations fill the same way. */
+.tf-card,.tf-kid{position:relative;overflow:hidden;}
+.tf-card > *:not(.fillbar),.tf-kid > *:not(.fillbar){position:relative;z-index:1;}
+/* On Windows and Linux a click on a volume opens its menu (bindWinVolClick). */
+body.win32 .vl-row, body.linux .vl-row{cursor:pointer;}
+.fs-editor .tpl-ins, .fs-editor .tpl-slash{background:var(--ins);height:25px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;}
+.fs-editor .tpl-ins{color:var(--text2);}
+.fs-editor .tpl-ins:hover{color:var(--text);}
+.fs-editor .ins-menu{top:calc(100% + 4px);}

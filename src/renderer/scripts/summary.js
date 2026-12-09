@@ -466,7 +466,6 @@ async function recopyFailed(){
   // run for a long time, and watching it through a one-line strip would tell
   // the operator nothing about which card or which drive is being redone.
   tfInitFromGroups(groups);
-  document.getElementById('tf-ring').style.display = '';
   document.getElementById('tf-stats').classList.add('on');
   setCenterView('transfers');
   { const t=document.getElementById('h-title'); if(t){ t.textContent='Re-copying failed files'; t.style.color=''; } }
@@ -535,10 +534,6 @@ function clearSources(){
   updateBtn();
   persistPrefs();
 }
-
-// Modes explanation modal
-function showModesInfo(){ document.getElementById('modes-info-ov').classList.add('open'); }
-function hideModesInfo(){ document.getElementById('modes-info-ov').classList.remove('open'); }
 
 // Card tracking (sentinel) switch. OFF by default; enabling requires confirmation.
 async function onSentinelToggle(el){

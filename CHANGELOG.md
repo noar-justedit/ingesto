@@ -2,6 +2,32 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.18.0 (2026-12-09)
+Changed
+- A lighter main window, with every function kept.
+  - Sources: a loaded card shows three lines, its full name (never cut), its
+    number with its size and clips, and the folder it will create. A click
+    opens its files count, Operator, Camera, Profile and Notes, one per line.
+    A small icon says when a card has a note.
+  - The centre has two tabs, Volumes and History. Volumes is a list grouped
+    by kind (cards, drives, network, system), sorted by name or free space,
+    with each volume's format and capacity, and the numbers of the cards and
+    destinations it holds (SRC1, DST2...).
+  - History is one list: what this computer ingested and what the reports
+    on the connected drives say, each card once. A drive name in grey is not
+    connected; a card ingested on another computer is tagged so. Export
+    exports this list.
+  - Copy mode: four compact buttons; what each mode does shows over its (i).
+  - The Folder card, above START: the next folder, the counter in it (a click
+    on the number gives −, + and Auto), the template menu, and Edit, which
+    opens the template editor in the same column, preview first.
+  - During an ingest the cards fill with the colour of their phase, and one
+    progress bar replaces the rings.
+  - The Sources and Destinations columns can be resized by dragging the gap
+    beside them; a double-click gives them back their width. The widths are
+    kept.
+- Escape closes the counter, the template menu, then the template editor.
+
 ## 2.17.0 (2026-12-08)
 New
 - PDF report. Settings > Ingest Report > PDF writes `INGESTO_report.pdf`

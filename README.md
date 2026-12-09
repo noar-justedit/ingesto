@@ -146,9 +146,11 @@ Three columns: what you copy, what is happening, where it goes.
 
 **Sources** (left)
 
-- Each loaded card has its own **Operator**, **Camera**, **Profile** (picture
-  profile) and **Notes**, and shows the folder it will create. Operator, Camera
-  and Profile share one row.
+- A loaded card shows three lines: its full name, its number (SRC1, SRC2...)
+  with its **total size** and **clips**, and the folder it will create. A click
+  opens it: its number of files, then its own **Operator**, **Camera**,
+  **Profile** (picture profile), one per line, and **Notes**. An icon beside
+  the name says the card has a note.
 - **Profile** opens a menu of the usual picture profiles, grouped by
   manufacturer (Sony, Canon, Panasonic, Fujifilm, ARRI, RED, Nikon, Blackmagic,
   DJI, smartphones...). Each entry shows what `{pp}` will write. Anything else
@@ -169,30 +171,30 @@ Three columns: what you copy, what is happening, where it goes.
 - A small green **(A)** beside a label means ingesto read the value off the
   card; a grey **(M)** means it was typed, on this card or carried over from
   the previous one.
-- Under the name of a loaded card: its **total size**, its **clips** and its
-  files. Clips are counted per format (a RED clip is its `.RDC` folder, an
-  ARRIRAW clip its folder of frames, proxies are left out); a format ingesto
-  does not know shows no clip figure rather than a wrong one.
-- The **counter** stays pinned at the bottom of the column.
+- Clips are counted per format (a RED clip is its `.RDC` folder, an ARRIRAW
+  clip its folder of frames, proxies are left out); a format ingesto does not
+  know shows no clip figure rather than a wrong one.
+- During an ingest each card fills with the colour of its phase: green while
+  it is copied, blue while it is verified.
 
-**Mounted volumes and ingest history** (centre)
+**Volumes and History** (centre, two tabs)
 
-- **Mounted volumes**: SD cards, drives and network shares, each with a type
-  icon (card, system disk, network, external) and an SRC/DST badge once
-  assigned. Two rows are shown, then the list scrolls inside its card.
-- **Ingest history**: every card ingested on the destinations currently
-  loaded, one line per card, with the drives it went to and its result. It is
-  read back from the reports written on those drives, not kept in memory: it
-  survives a restart, and a drive brought back from another machine arrives
-  with its history. The folder button of a line shows that card's folder in the
-  Finder or the Explorer.
-- **Drives / Computer**, beside the title: Drives is the history above.
-  Computer is everything this computer ingested, kept in its own data folder:
-  it stays when a drive is erased or unplugged (the drive's name is then
-  struck through). **Export**, in that view, writes one report for a period
-  (HTML, CSV, JSON). In Settings, **Ingest History** switches it off, deletes
-  it, or purges what is older than a number of days when ingesto starts (off
-  by default).
+- **Volumes**: SD cards, drives, network shares and the system disk, grouped
+  by kind. Click **NAME** or **FREE** to sort; a second click turns the order
+  round. Each volume shows its format (APFS, exFAT, NTFS...) and capacity, its
+  free space, and the numbers of the cards and destinations it holds (SRC1,
+  DST2...).
+- **History**: one list of every card ingested, from two sources: what this
+  computer ingested (kept in its own data folder, so it stays when a drive is
+  erased or unplugged) and what the reports on the destinations loaded say
+  (so a drive brought back from another machine arrives with its history). A
+  card known from both is listed once, with every drive it went to; a drive
+  name in grey is not connected, and a card only a drive knows, ingested on
+  another computer, is tagged so. The folder button of a line shows that
+  card's folder in the Finder or the Explorer. **Export** writes one report
+  for a period (HTML, CSV, JSON). In Settings, **Ingest History** switches
+  this computer's history off, deletes it, or purges what is older than a
+  number of days when ingesto starts (off by default).
 - **Contents report**: right-click on a volume or a loaded card, *Contents
   report…*. ingesto lists what the folder holds (files, sizes, dates, clips,
   camera) and saves it as a PDF with its HTML page, where you choose, never
@@ -203,9 +205,9 @@ Three columns: what you copy, what is happening, where it goes.
 - The **eraser** in its header clears the list in ingesto, and nothing else:
   the reports on the drives are never touched. The list stays cleared after a
   restart, and **Show it again** brings the hidden lines back.
-- During an ingest the column shows the **ingest queue**, and only it. The
-  volumes and the history come back when the ingest ends.
-- **Filters** (column header): hide System and/or Network volumes, or manually
+- During an ingest the column shows the **ingest queue**, with one progress
+  bar, and only it. The tabs come back when the ingest ends.
+- **Filters** (Volumes tab): hide System and/or Network volumes, or manually
   hide a given volume (right-click → Hide Volume)
 - **Eject** (right-click a card or drive → **Eject**): unmounts it without
   leaving the app. Offered only for ejectable volumes — never the system disk or
@@ -218,13 +220,19 @@ Three columns: what you copy, what is happening, where it goes.
 
 - Each destination lists **the folders it will create**, one per card of the
   batch: the drive in grey, the new folder in green.
-- **Folder structure**: build the name from the **Insert** menu, grouped into
-  the card, the date, text typed by you (**Insert > Custom text…** adds a fixed text
-  such as `DAY1`), and separators. Drag the tokens to
+- The **Folder** card, above START, shows the folder the next card will get.
+  Click its number for **−**, **+** and **Auto** (the counter). **Template**
+  opens the four saved templates, each with the structure it writes.
+- **Edit** opens the template editor in the same column: the preview first,
+  then the structure, built from the **Insert** menu (the card, the date,
+  text typed by you, such as `DAY1`, and separators); drag the tokens to
   reorder them, or **double-click** the strip to type the template by hand.
-- **Templates**: four named templates showing the structure each one writes.
-  Click one to load it, click an empty one to save the current structure there.
-  Save, export and import are the icons of the header.
+  Below, the saved templates: click one to load it, click an empty one to save
+  the current structure there; save, export and import are the icons of the
+  header. **Done** or Escape closes it.
+
+**Columns**: drag the gap beside Sources or Destinations to make the column
+wider or narrower; double-click it to reset. The widths are kept.
 
 ### Typical workflow
 1. **Connect** your source cards / drives
@@ -233,8 +241,8 @@ Three columns: what you copy, what is happening, where it goes.
 3. **Drag** one or more destination drives into the **Destinations** zone (right)
 4. Enter the **operator**, **camera**, **profile** and notes if
    needed — globally, or per card
-5. Choose a **copy mode** (below)
-6. Build the **folder structure** from the **Insert** menu, or load a template
+5. Choose a **copy mode** (below; hover the **(i)** of a mode for what it does)
+6. Pick a **template** in the Folder card, or build one with **Edit**
 7. Click **START INGEST**
 
 You can load several cards at once. They are ingested one after the other, each

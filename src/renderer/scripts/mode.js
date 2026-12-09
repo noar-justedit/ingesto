@@ -4,7 +4,8 @@
 function setMode(m,persist=true){
   if(!MODES.includes(m)) return;   // never leave S.mode holding something no mode handler knows
   S.mode=m;
-  MODES.forEach(id=>document.getElementById(`mode-${id}`)?.classList.toggle('on',id===m));
+  MODES.forEach(id=>{ const b=document.getElementById(`mode-${id}`); if(!b) return;
+    b.classList.toggle('on',id===m); b.setAttribute('aria-checked', id===m ? 'true' : 'false'); });
   const pa=document.getElementById('pro-algo'); if(pa) pa.style.display = (m===MODE.PRO)?'block':'none';
   if(persist)persistPrefs();
 }
@@ -55,6 +56,30 @@ function proWarnCancel(){
   const back = S._modeBeforeProWarn;
   S._modeBeforeProWarn = null;
   setMode(back || MODE.SECURE);
+}
+
+// What a mode does, over its (i): the text of #mode-details for that mode, in
+// a box above the button. On hover and on keyboard focus; a click on the (i)
+// does not select the mode under it.
+function bindModeDetails(){
+  let tip = document.getElementById('mode-tip');
+  if(!tip){ tip = document.createElement('div'); tip.id = 'mode-tip'; tip.setAttribute('role','tooltip'); document.body.appendChild(tip); }
+  const show = (inf) => {
+    const src = document.querySelector(`#mode-details [data-mode="${inf.dataset.mode}"]`);
+    if(!src) return;
+    tip.innerHTML = src.innerHTML;
+    tip.classList.add('on');
+    const r = inf.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width/2 - w/2)) + 'px';
+    tip.style.top  = Math.max(8, r.top - h - 10) + 'px';
+  };
+  const hide = () => tip.classList.remove('on');
+  document.querySelectorAll('.mbtn .m-inf').forEach(inf => {
+    inf.tabIndex = 0;
+    inf.onmouseenter = () => show(inf); inf.onmouseleave = hide;
+    inf.onfocus = () => show(inf); inf.onblur = hide;
+    inf.onclick = (e) => { e.stopPropagation(); show(inf); };
+  });
 }
 
 // ── Update notice — small dismissible overlay, doesn't repeat for the same version ──

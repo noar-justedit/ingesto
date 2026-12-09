@@ -33,7 +33,7 @@ function extractFn(name) {
   throw new Error(`unbalanced braces in ${name}`);
 }
 function extractConst(name) {
-  const m = SRC.match(new RegExp(`^const ${name} = .*;$`, 'm'));
+  const m = SRC.match(new RegExp(`^const ${name} = (?:\\{[\\s\\S]*?\\};|.*;)$`, 'm'));
   if (!m) throw new Error(`const ${name} not found in main.js`);
   return m[0];
 }
@@ -333,7 +333,7 @@ const keepAlive = setInterval(() => {}, 1000);
       extractConst('SOURCE_STALL_MS'), extractConst('_ioInFlight'),
       // The real deadline is 3 s; the test does not wait that long.
       'const VOLUME_PROBE_MS = 200;',
-      extractFn('settleWithin'), extractFn('statWithin'), extractFn('isVirtualMountType'), extractFn('getMountedVolumes'),
+      extractFn('settleWithin'), extractFn('statWithin'), extractFn('isVirtualMountType'), extractConst('FS_LABELS'), extractFn('fsLabel'), extractFn('getMountedVolumes'),
     ].join('\n'), vctx);
     const t0 = Date.now();
     const vols = await orHang(vctx.getMountedVolumes(), 3000).catch(e => { console.log('    ' + e.message); return []; });
@@ -366,6 +366,40 @@ const keepAlive = setInterval(() => {}, 1000);
        isHdeSource('A003_hde') && !isHdeSource('/Volumes/A003') && !isHdeSource('/Volumes/hde') &&
        !isHdeSource('/Volumes/my_hdee') && !isHdeSource('') && !isHdeSource(null),
        'a volume or a folder inside it is HDE; a name that only contains "hde" is not');
+  }
+
+  console.log('\nthe volume list (macOS): the format of each volume, and the boot disk (2.18.0)');
+  {
+    const vctx = vm.createContext({
+      console, Promise, setTimeout, clearTimeout, String, Array, Set, Map, parseInt, Number,
+      process: { platform: 'darwin', env: {} }, isHdeSource: () => false,
+      tryExecFile: async (cmd) => {
+        if (cmd === 'mount') return [
+          '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)',
+          '/dev/disk5s2 on /Volumes/RAID (hfs, local, nodev, nosuid, journaled)',
+          '//noar@nas/share on /Volumes/share (smbfs, nodev, nosuid, mounted by noar)',
+        ].join('\n');
+        if (cmd === 'df') return 'Filesystem 1024-blocks Used Available\n/dev/x 1000 400 600 40% /';
+        return '';
+      },
+      fs: {
+        readdirSync: (p) => (p === '/Volumes' ? ['Macintosh HD', 'RAID', 'share'] : []),
+        statSync: (p) => { if (p === '/') return { dev: 1 }; throw new Error('sync ' + p); },
+        promises: { stat: (p) => Promise.resolve({ isDirectory: () => true, dev: p === '/Volumes/Macintosh HD' ? 1 : 2 }) },
+      },
+      detectCamera: () => null, getMountedVolumesWin: async () => [], getMountedVolumesLinux: () => [],
+    });
+    vm.runInContext([
+      extractConst('SOURCE_STALL_MS'), extractConst('_ioInFlight'), 'const VOLUME_PROBE_MS = 200;',
+      extractFn('settleWithin'), extractFn('statWithin'), extractFn('isVirtualMountType'), extractConst('FS_LABELS'), extractFn('fsLabel'), extractFn('getMountedVolumes'),
+    ].join('\n'), vctx);
+    const vols = await vctx.getMountedVolumes();
+    const by = {}; vols.forEach(v => { by[v.name] = v; });
+    ok(by['Macintosh HD'] && by['Macintosh HD'].rootPath === '/' && by['Macintosh HD'].isSystem === true,
+       'the volume that is the disk mounted at "/" says so (rootPath "/"), so a folder of the home is known to be on it');
+    ok(by['Macintosh HD'] && by['Macintosh HD'].format === 'APFS', 'and gets the format mount gives for "/": APFS');
+    ok(by.RAID && by.RAID.rootPath === '' && by.RAID.format === 'HFS+', 'another disk is not the root, and reads HFS+');
+    ok(by.share && by.share.format === 'SMB', 'a share reads SMB');
   }
 
   console.log('\nwhich volume is virtual: the mount table, not the name');

@@ -18,6 +18,7 @@ function renderCounter(){
   }
   renderCounterWidth();   // the three samples show the counter in hand
   refreshCardPreviews();
+  renderFolderCard();
 }
 
 // The three choices show the CURRENT counter written each way, so the setting

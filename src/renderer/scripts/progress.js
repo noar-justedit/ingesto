@@ -72,11 +72,11 @@ function tfInit(){
   // Everything the queue maths needs is FROZEN here. Reading S.mode or
   // S.dests live would let a mid-ingest change (removing a destination,
   // switching mode) rewrite the denominator under a run already in flight
-  // and send the ring to 100% while the copy is still going.
+  // and send the queue bar to 100% while the copy is still going.
   const cards = S.sources.map(src => ({
     name: src.name, path: src.path,
     bytes: src._bytes || 0,      // shown; may be refined once copying starts
-    w: src._bytes || 0,          // weight in the ring, never changed after this
+    w: src._bytes || 0,          // weight in the queue bar, never changed after this
     files: 0, errors: 0,
     clips: src._facts ? src._facts.clips : null,   // of the card, as shown when it was loaded
     phase: 'queued', frac: 0, file: '', speed: 0,
@@ -85,7 +85,7 @@ function tfInit(){
   }));
   // A card whose size could not be measured (unreadable folder, network
   // source) must not weigh zero — it would vanish from the queue and let the
-  // ring reach 100% with that card still copying. Give it the median of the
+  // queue bar reach 100% with that card still copying. Give it the median of the
   // ones we do know, or an equal share if we know none.
   const known = cards.map(c => c.w).filter(x => x > 0).sort((a,b)=>a-b);
   const fallback = known.length ? known[Math.floor(known.length/2)] : 1;
@@ -99,7 +99,7 @@ function tfInit(){
 }
 
 // A retry is a queue too. Built from the failed groups rather than from the
-// loaded cards: only the destinations that actually failed appear, and the ring
+// loaded cards: only the destinations that actually failed appear, and the bar
 // is weighted by NUMBER OF FILES — the retry list carries file names, not
 // sizes. Less exact than the byte weighting of a normal ingest, which matters
 // far less when a retry is a handful of files rather than terabytes.
@@ -274,13 +274,12 @@ function tfProgress(d){
 // How far this card is through ITS OWN work, every segment counted: the copy,
 // one verification per destination, and the source re-read when PRO has it on.
 //
-// This is the figure in the card's ring. The BAR underneath keeps showing the
-// phase in progress — that is what its colour names — because the two answer
-// different questions: the bar says "what is happening", the ring says "where
-// is this card". A ring that repeated the bar would display 16% on a card
-// with only its source re-read left to do.
+// This is the figure of the card and the width of its fill; the colour of the
+// fill says which phase is running. One measure that only goes forward: a
+// figure per phase would start again from 0 at each phase, and a card would
+// look as if it started over.
 //
-// Same arithmetic as the queue ring below, deliberately: the card figures and
+// Same arithmetic as the queue bar below, deliberately: the card figures and
 // the queue figure can never drift apart.
 function tfCardDone(c){
   if(!S.tf) return 0;
@@ -334,7 +333,7 @@ function tfGlobal(){
     total += w * segs;
     bytes += c.bytes || 0;
     if(c.phase === 'queued'){ left++; remCopy += w; remDest += dw; remSrc += sw; continue; }
-    // One definition of "done" for this card, shared with its own ring.
+    // One definition of "done" for this card, shared with its own fill.
     done += w * segs * tfCardDone(c);
     if(c.phase === 'done' || c.phase === 'err') continue;
     cur = c.phase;
@@ -365,14 +364,32 @@ function tfGlobal(){
   return { frac, phase: cur, left, bytes, eta };
 }
 
-function tfBar(phase, frac, thin){
-  return `<div class="tf-bar${thin?' thin':''}"><i style="width:${(frac*100).toFixed(1)}%;`
-       + `background:${TF_COL[phase]||'transparent'}"></i></div>`;
+// The fill of a card, in the queue and in the Sources column (2.18.0): a
+// layer behind the card, as wide as the card has gone, in the colour of its
+// phase. It is scaled rather than redrawn, so the browser slides it from one
+// event to the next instead of jumping. `el`: the card; `phase`: the phase of
+// the card or of the destination ('copy', 'verify', 'source', 'done',
+// 'copied', 'err', 'queued').
+function setFill(el, frac, phase){
+  if(!el) return;
+  let f = el.querySelector(':scope > .fillbar');
+  if(!f){ f = document.createElement('i'); f.className = 'fillbar'; f.setAttribute('aria-hidden','true'); el.prepend(f); }
+  f.style.transform = `scaleX(${Math.max(0, Math.min(1, frac || 0)).toFixed(4)})`;
+  const ph = 'ph-' + (phase || 'queued');
+  if(f.dataset.ph !== ph){ if(f.dataset.ph) f.classList.remove(f.dataset.ph); f.classList.add(ph); f.dataset.ph = ph; }
+}
+// The cards of the Sources column follow their card in the queue. `on`
+// false: the ingest is over, they go back to their colour.
+function fillSourceCards(on){
+  S.sources.forEach((src, i) => {
+    const el = document.getElementById(`sic-${i}`); if(!el) return;
+    const c = on && S.tf ? S.tf.cards.find(x => x.path === src.path) : null;
+    el.classList.toggle('running', !!c);
+    setFill(el, c ? tfCardDone(c) : 0, c ? c.phase : 'queued');
+  });
 }
 
-// Per-card ring. The bar underneath says WHICH phase by its colour; the ring
-// says HOW FAR, as a figure — the number the operator actually asks for.
-// A full ring shows a tick rather than "100%" — the figure has served its
+// A finished card shows a tick rather than "100%" — the figure has served its
 // purpose by then, and the mark reads from further away.
 const TF_TICK = (px) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none"`
   + ` stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"`
@@ -381,15 +398,14 @@ const TF_TICK = (px) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" f
 // also reached the end of its work, and a green tick over it would be the one
 // lie this application cannot afford: its figure stays 100%, in red.
 function tfDoneClean(c){ return !c.errors && c.phase !== 'err'; }
-function tfRingInner(frac, clean, px){
+function tfFigure(frac, clean, px){
   return (frac >= 0.999 && clean) ? TF_TICK(px) : Math.round(frac*100)+'%';
 }
 // The figure of a card: how far the whole card is (copy, then verification),
-// in the colour of its phase. A figure without a ring: the one ring on screen
-// is the queue's, so the two are never read as the same measure.
+// in the colour of its phase, beside its name.
 function tfCardPct(i, phase, frac, clean){
   const col = TF_COL[phase] && TF_COL[phase] !== 'transparent' ? TF_COL[phase] : 'var(--text3)';
-  return `<span class="tf-cpct" id="tfcpct-${i}" style="color:${col}">${tfRingInner(frac, clean, 18)}</span>`;
+  return `<span class="tf-cpct" id="tfcpct-${i}" style="color:${col}">${tfFigure(frac, clean, 18)}</span>`;
 }
 
 // Full rebuild, only when the structure or a phase actually changed — the
@@ -418,19 +434,19 @@ function tfRender(){
                : `${fmtSpd(c.speed)}`;
     const dst0 = c.dests[0];
 
-    const ring = tfCardPct(i, c.phase, tfCardDone(c), tfDoneClean(c));
+    const pct = tfCardPct(i, c.phase, tfCardDone(c), tfDoneClean(c));
 
     const head = multi
-      ? `<div class="tf-hd">${ring}<span class="tf-nm">${esc(c.name)}</span>
+      ? `<div class="tf-hd">${pct}<span class="tf-nm">${esc(c.name)}</span>
            <span class="tf-sub">${sub}${sub?' · ':''}${plur(c.dests.length,'destination')}</span>${resumeNote}
            <span class="tf-chip ${c.phase}" id="tfchip-${i}">${chip}</span></div>`
-      : `<div class="tf-hd">${ring}<span class="tf-nm">${esc(c.name)}</span><span class="tf-arrow">→</span>
+      : `<div class="tf-hd">${pct}<span class="tf-nm">${esc(c.name)}</span><span class="tf-arrow">→</span>
            <span class="tf-nm">${esc(dst0 ? dst0.name : '-')}</span>
            ${dst0 && dst0.net ? '<span class="tf-net">NETWORK</span>' : ''}${resumeNote}
            <span class="tf-chip ${c.phase}" id="tfchip-${i}">${chip}</span></div>`;
 
     const kids = multi ? `<div class="tf-kids">` + c.dests.map((x,j) => `
-        <div class="tf-kid">
+        <div class="tf-kid" id="tfkid-${i}-${j}">
           <div class="tf-hd" style="margin-bottom:5px;"><span class="tf-dot"></span>
             <span class="tf-nm" style="font-size:12.5px;">${esc(x.name)}</span>
             ${x.net ? '<span class="tf-net">NETWORK</span>' : ''}
@@ -440,29 +456,35 @@ function tfRender(){
             <span class="tf-kpct" id="tfdpct-${i}-${j}"
               style="color:${TF_COL[x.phase]&&TF_COL[x.phase]!=='transparent'?TF_COL[x.phase]:'var(--text3)'}"
               >${Math.round(x.frac*100)}%</span></div>
-          <div id="tfdbar-${i}-${j}">${tfBar(x.phase, x.frac, true)}</div>
         </div>`).join('') + `</div>` : '';
 
     return `<div class="tf-card ${multi?'multi ':''}${c.phase==='queued'?'queued':c.phase==='done'?'done':''}" id="tfc-${i}">
       ${head}
-      <div id="tfbar-${i}">${tfBar(c.phase, c.frac)}</div>
       <div class="tf-ft"><span class="tf-file" id="tffile-${i}">${esc(c.file)}</span>
         <span class="tf-have" id="tfhave-${i}" style="${c.alreadyCopied?'':'display:none'}">Already copied, read for the check</span>
         <span class="tf-meta" id="tfmeta-${i}">${meta}</span></div>
       ${kids}
     </div>`;
   }).join('');
+  tfFills();
+}
+// The fills of the queue and of the Sources column, at every event.
+function tfFills(){
+  if(!S.tf) return;
+  S.tf.cards.forEach((c,i) => {
+    setFill(document.getElementById(`tfc-${i}`), tfCardDone(c), c.phase);
+    c.dests.forEach((x,j) => setFill(document.getElementById(`tfkid-${i}-${j}`), x.frac, x.phase));
+  });
+  fillSourceCards(true);
 }
 
-// Cheap path: move the bars and refresh the labels, no DOM rebuild.
+// Cheap path: move the fills and refresh the labels, no DOM rebuild.
 function tfPaint(){
   if(!S.tf) return;
   const sig = S.tf.cards.map(c => c.phase + '/' + c.dests.map(x=>x.phase).join(',') + '/' + c.files + '/' + (c.resumed ? c.resumedFiles : '')).join('|');
   if(sig !== S._tfSig){ S._tfSig = sig; tfRender(); }
   else {
     S.tf.cards.forEach((c,i) => {
-      const b = document.querySelector(`#tfbar-${i} i`);
-      if(b) b.style.width = (c.frac*100).toFixed(1)+'%';
       const f = document.getElementById(`tffile-${i}`);
       if(f) f.textContent = c.file;
       const h = document.getElementById(`tfhave-${i}`);
@@ -474,40 +496,38 @@ function tfPaint(){
       // innerHTML only when the tick has to appear or disappear; the rest of
       // the time this runs several times a second on every card.
       if(cp){
-        const want = tfRingInner(cd, tfDoneClean(c), 18);
+        const want = tfFigure(cd, tfDoneClean(c), 18);
         if(cp.innerHTML !== want) cp.innerHTML = want;
       }
       c.dests.forEach((x,j) => {
-        const k = document.querySelector(`#tfdbar-${i}-${j} i`);
-        if(k) k.style.width = (x.frac*100).toFixed(1)+'%';
         const kp = document.getElementById(`tfdpct-${i}-${j}`);
         if(kp) kp.textContent = Math.round(x.frac*100)+'%';
         const ks = document.getElementById(`tfdspd-${i}-${j}`);
         if(ks) ks.textContent = x.speed>0 ? fmtSpd(x.speed) : '';
       });
     });
+    tfFills();
   }
 
   // The heading carries the total number of cards in this ingest — a figure
   // fixed at START, not a countdown; "left" is on the line underneath.
-  const ttl = document.getElementById('tf-ring-title');
+  const ttl = document.getElementById('tf-q-title');
   if(ttl) ttl.textContent = `${S.tf.retry ? 'RETRY QUEUE' : 'INGEST QUEUE'} (${S.tf.cards.length})`;
 
   const g = tfGlobal();
-  const arc = document.getElementById('tf-ring-arc');
-  const pct = document.getElementById('tf-ring-pct');
-  const lbl = document.getElementById('tf-ring-lbl');
-  if(arc){
-    const C = 2*Math.PI*arc.r.baseVal.value;
-    arc.setAttribute('stroke-dasharray', C.toFixed(2));
-    arc.setAttribute('stroke-dashoffset', (C*(1-g.frac)).toFixed(2));
-    arc.style.stroke = TF_COL[g.phase] || 'var(--green)';
+  const bar = document.getElementById('tf-q-bar');
+  const pct = document.getElementById('tf-q-pct');
+  const lbl = document.getElementById('tf-q-lbl');
+  if(bar){
+    // The bar of the whole queue, slid like the fills.
+    bar.style.transform = `scaleX(${Math.max(0, Math.min(1, g.frac)).toFixed(4)})`;
+    bar.style.background = TF_COL[g.phase] || 'var(--green)';
   }
   if(pct){
     // The queue tick waits for every card to be clean — one card in error and
     // the figure stays a figure.
     const clean = S.tf.cards.every(c => tfDoneClean(c));
-    const want = tfRingInner(g.frac, clean, 36);
+    const want = tfFigure(g.frac, clean, 20);
     if(pct.innerHTML !== want) pct.innerHTML = want;
     pct.style.color = TF_COL[g.phase] || 'var(--green)';
   }
@@ -524,5 +544,3 @@ function tfPaint(){
   }
 }
 
-// TRANSFERS | VOLUMES. The volumes stay one click away during an ingest —
-// handy when another drive has to be ejected mid-copy.

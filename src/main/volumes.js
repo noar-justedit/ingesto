@@ -11,6 +11,14 @@ const { VOLUME_PROBE_MS, statWithin } = require('./io-deadline');
 const fs = require('fs');
 const path = require('path');
 
+// The format of a volume, as the list shows it, from the name the system
+// gives it (mount on macOS, /proc/mounts on Linux, Get-Volume on Windows).
+// '' when the system does not say or the name is not one we know.
+const FS_LABELS = { apfs:'APFS', hfs:'HFS+', exfat:'exFAT', msdos:'FAT32', vfat:'FAT32', fat32:'FAT32', fat:'FAT',
+  ntfs:'NTFS', ntfs3:'NTFS', refs:'ReFS', ext4:'ext4', ext3:'ext3', ext2:'ext2', btrfs:'Btrfs', xfs:'XFS',
+  smbfs:'SMB', cifs:'SMB', smb3:'SMB', afpfs:'AFP', nfs:'NFS', nfs4:'NFS', webdav:'WebDAV', 'fuse.sshfs':'SSHFS' };
+function fsLabel(type) { return FS_LABELS[String(type || '').trim().toLowerCase()] || ''; }
+
 async function getMountedVolumes() {
   if (process.platform === 'win32') return getMountedVolumesWin();
   if (process.platform === 'linux') return getMountedVolumesLinux();
@@ -20,6 +28,7 @@ async function getMountedVolumes() {
   // absolute — anchoring to " on /" stops a share NAMED "…on" (Canon, Nikon)
   // from being mis-parsed, which would send network shares through diskutil.
   const networkPaths = new Set();
+  const formats = new Map();   // mount point -> format
   // Volumes served by a program rather than a disk (macFUSE, X2XFUSE: Codex
   // Platform's "_hde" volume among them). Their files are produced while
   // they are read, so the volume is never browsed beyond its root here.
@@ -28,6 +37,7 @@ async function getMountedVolumes() {
     for (const line of (await tryExecFile('mount', [], 2000)).split('\n')) {
       const m = line.match(/ on (\/.*) \(([^,)]*)/);
       if (!m) continue;
+      formats.set(m[1].trim(), fsLabel(m[2]));
       if (/smbfs|afpfs|nfs|webdav|ftpfs/.test(line)) networkPaths.add(m[1].trim());
       if (isVirtualMountType(m[2])) virtualPaths.add(m[1].trim());
     }
@@ -51,12 +61,16 @@ async function getMountedVolumes() {
     const vs = await statWithin(fullPath, VOLUME_PROBE_MS);
     const isVirtual = virtualPaths.has(fullPath);
     if (vs.timeout) return { name, label: name, path: fullPath, isSystem: false, isNetwork: networkPaths.has(fullPath),
-      fsType: 'external', totalSize: 0, freeSize: 0, usedSize: 0, camera: null, unresponsive: true, isVirtual, hde: isHdeSource(fullPath) };
+      fsType: 'external', format: formats.get(fullPath) || '', totalSize: 0, freeSize: 0, usedSize: 0, camera: null, unresponsive: true, isVirtual, hde: isHdeSource(fullPath) };
     if (vs.err || !vs.v.isDirectory()) return null;
 
     let isSystem = false, isNetwork = networkPaths.has(fullPath);
     let fsType = 'external';
-    if (rootDev && vs.v.dev === rootDev) isSystem = true;
+    // The boot disk: /Volumes/Macintosh HD is the disk mounted at "/". It
+    // carries "/" as rootPath, so a folder of the home (/Users/...) is known
+    // to lie on it, and its format is the one mount gives for "/".
+    const isRoot = !!rootDev && vs.v.dev === rootDev;
+    if (isRoot) isSystem = true;
 
     if (!isNetwork && !isSystem) {
       const info = await tryExecFile('diskutil', ['info', fullPath], 3000);
@@ -90,7 +104,8 @@ async function getMountedVolumes() {
     // On macOS the /Volumes entry name IS the volume label, so display name and
     // card name are the same string — but the field must exist on every
     // platform, or the renderer would fall back per-platform.
-    return { name, label: name, path: fullPath, isSystem, isNetwork, fsType,
+    return { name, label: name, path: fullPath, rootPath: isRoot ? '/' : '', isSystem, isNetwork, fsType,
+      format: formats.get(fullPath) || (isRoot ? formats.get('/') : '') || '',
       totalSize, freeSize, usedSize: totalSize-freeSize, camera, isVirtual, hde: isHdeSource(fullPath) };
   }));
 
@@ -105,6 +120,14 @@ async function getMountedVolumes() {
 function getMountedVolumesLinux() {
   const volumes = [];
   const seen = new Set();
+  // The format of each mount point, from /proc/mounts.
+  const formats = new Map();
+  try {
+    for (const line of fs.readFileSync('/proc/mounts', 'utf8').split('\n')) {
+      const parts = line.split(' ');
+      if (parts[1]) formats.set(parts[1].replace(/\\040/g, ' '), fsLabel(parts[2]));
+    }
+  } catch (_) {}
   let tree = null;
   try {
     const out = execFileSync('lsblk',
@@ -122,7 +145,7 @@ function getMountedVolumesLinux() {
         if (mp === '/') {
           seen.add(mp);
           volumes.push({
-            name: 'System', label: 'System', path: '/', isSystem: true, isNetwork: false, fsType: 'system',
+            name: 'System', label: 'System', path: '/', isSystem: true, isNetwork: false, fsType: 'system', format: formats.get('/') || '',
             totalSize: total, freeSize: free, usedSize: total - free, camera: null,
           });
         } else if (/^\/(media|run\/media)\//.test(mp)) {
@@ -131,7 +154,7 @@ function getMountedVolumesLinux() {
           let camera = null;
           try { camera = detectCamera(mp) || null; } catch (_) {}
           volumes.push({
-            name, label: name, path: mp, isSystem: false, isNetwork: false, fsType: 'usb',
+            name, label: name, path: mp, isSystem: false, isNetwork: false, fsType: 'usb', format: formats.get(mp) || '',
             totalSize: total, freeSize: free, usedSize: total - free, camera,
           });
         }
@@ -159,12 +182,12 @@ function getMountedVolumesLinux() {
       try { const st = fs.statfsSync(mp); totalSize = st.blocks * st.bsize; freeSize = st.bavail * st.bsize; } catch (_) {}
       if (isRoot) {
         volumes.push({ name: 'System', label: 'System', path: '/', isSystem: true, isNetwork: false,
-          fsType: 'system', totalSize, freeSize, usedSize: totalSize - freeSize, camera: null });
+          fsType: 'system', format: formats.get(mp) || '', totalSize, freeSize, usedSize: totalSize - freeSize, camera: null });
         continue;
       }
       let camera = null; try { camera = detectCamera(mp) || null; } catch (_) {}
       volumes.push({ name: path.basename(mp), label: path.basename(mp), path: mp, isSystem: false, isNetwork: false,
-        fsType: 'usb', totalSize, freeSize, usedSize: totalSize - freeSize, camera });
+        fsType: 'usb', format: formats.get(mp) || '', totalSize, freeSize, usedSize: totalSize - freeSize, camera });
     }
   } catch (_) {}
 
@@ -184,7 +207,7 @@ function getMountedVolumesLinux() {
       } catch (_) {}
       volumes.push({
         name: path.basename(mp) || src, label: path.basename(mp) || src, path: mp, isSystem: false, isNetwork: true,
-        fsType: 'network', totalSize, freeSize, usedSize: totalSize - freeSize, camera: null,
+        fsType: 'network', format: fsLabel(fstype), totalSize, freeSize, usedSize: totalSize - freeSize, camera: null,
       });
     }
   } catch (_) {}
@@ -235,6 +258,7 @@ function mergeWinDrives(psdriveJson, volumeJson) {
     const L = letterOf(d.Name);
     if (!L) continue;
     byLetter.set(L, {
+      format: '',                     // Get-Volume says it, below
       used: Number(d.Used) || 0,
       free: Number(d.Free) || 0,
       displayRoot: str(d.DisplayRoot),
@@ -248,6 +272,7 @@ function mergeWinDrives(psdriveJson, volumeJson) {
     const e = byLetter.get(L) || { used: 0, free: 0, displayRoot: '', label: '' };
     const label = str(v.FileSystemLabel);
     if (label) e.label = label;       // authoritative — this one sees removable media
+    e.format = fsLabel(v.FileSystem);
     byLetter.set(L, e);
   }
   return byLetter;
@@ -278,7 +303,7 @@ async function getMountedVolumesWin() {
     ['-NoProfile', '-Command', '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; ' + cmd], ms) || '').trim();
   const [psdrives, getvolume] = await Promise.all([
     ask('Get-PSDrive -PSProvider FileSystem | Select-Object -Property Name,Used,Free,Description,DisplayRoot | ConvertTo-Json -Compress', 8000),
-    ask('Get-Volume | Select-Object -Property DriveLetter,FileSystemLabel | ConvertTo-Json -Compress', 5000),
+    ask('Get-Volume | Select-Object -Property DriveLetter,FileSystemLabel,FileSystem | ConvertTo-Json -Compress', 5000),
   ]);
   const byLetter = mergeWinDrives(psdrives, getvolume);
 
@@ -308,16 +333,18 @@ async function getMountedVolumesWin() {
     let totalSize = 0, freeSize = 0;
     let fsType = 'usb'; // default for removable
     let isSystem = false, isNetwork = false;
+    let format = '';
 
     const d = byLetter.get(letter);
     if (d) {
+      format = d.format || '';
       freeSize  = d.free;
       totalSize = d.used + freeSize;
       label = d.label;
       if (label) name = label + ' (' + letter + ':)';
       // Detect network drive via DisplayRoot (UNC path like \\server\share)
       if (d.displayRoot.startsWith('\\\\') || d.displayRoot.startsWith('\\')) {
-        isNetwork = true; fsType = 'network';
+        isNetwork = true; fsType = 'network'; format = 'SMB';
       } else if (letter === sysLetter) {
         isSystem = true; fsType = 'system';
       }
@@ -342,7 +369,7 @@ async function getMountedVolumesWin() {
       // the bare letter, never "D:" — the colon is exactly the character the
       // folder-name cleaner turns into "_", which would produce folder names
       // like "001_D__noar".
-      name, label: label || letter, path: drivePath, isSystem, isNetwork, fsType,
+      name, label: label || letter, path: drivePath, isSystem, isNetwork, fsType, format,
       totalSize, freeSize, usedSize: totalSize - freeSize, camera,
       ...(unresponsive ? { unresponsive: true } : {}), hde
     });
@@ -432,4 +459,4 @@ function checkOnePath(e) {
     return out;
 }
 
-module.exports = { getMountedVolumes, getMountedVolumesLinux, mergeWinDrives, getMountedVolumesWin, volumeIdentity, checkOnePath };
+module.exports = { fsLabel, getMountedVolumes, getMountedVolumesLinux, mergeWinDrives, getMountedVolumesWin, volumeIdentity, checkOnePath };

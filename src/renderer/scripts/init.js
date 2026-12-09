@@ -75,6 +75,9 @@ window.addEventListener('DOMContentLoaded', async ()=>{
   // long as the app is open: quitting always gets you out, and entering kiosk
   // again asks for a fresh PIN.
   showSettings();
+  bindColSplits(); applyColWidths();
+  bindModeDetails();
+  applyCenterView();
 
   // Restore persisted destinations (needed for KIOSK: admin sets them once)
   if(Array.isArray(prefs.destPaths)){
