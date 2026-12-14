@@ -146,6 +146,9 @@ Three columns: what you copy, what is happening, where it goes.
 
 **Sources** (left)
 
+- At the top, the drop zone: **Drop a card** while the column is empty (the
+  zone breathes in red), **Add a card** once one is loaded. **Browse** picks a
+  folder instead of dropping it.
 - A loaded card shows three lines: its full name, its number (SRC1, SRC2...)
   with its **total size** and **clips**, and the folder it will create. A click
   opens it: its number of files, then its own **Operator**, **Camera**,
@@ -224,8 +227,9 @@ Three columns: what you copy, what is happening, where it goes.
 
 - Each destination lists **the folders it will create**, one per card of the
   batch: the drive in grey, the new folder in green.
-- Each destination is a card of its own; drop another drive in the zone at
-  the top of the column.
+- Each destination is a card of its own. The zone at the top of the column
+  reads **Drop a destination** while there is none (it breathes in green),
+  then **Add a destination**.
 - The **Folder** card, above START, shows the folder the next card will get,
   and the **counter** on its own row: **−**, the number, **+**, **Auto**. **Template**
   opens the four saved templates, each with the structure it writes.
@@ -523,6 +527,7 @@ ingesto/
 │       ├── i18n.js            — Shows the interface in the chosen language
 │       └── lang/              — One dictionary per language (fr.js, zh-CN.js)
 ├── build-resources/
+│   ├── icon_source.svg        — The app icon, drawn (source of the two below)
 │   ├── icon.icns / icon.ico   — Compiled app icons
 │   └── entitlements.mac.plist
 ├── docs/

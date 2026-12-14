@@ -461,12 +461,6 @@ box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
 #start-btn.danger:not(:disabled){background:#341819;border-color:rgba(242,85,90,.5);color:var(--red);
 animation:btnGlowRed 1.9s ease-in-out infinite;}
 #start-btn:disabled{background:var(--bg3);color:var(--text3);cursor:not-allowed;border-color:transparent;}
-/* INSERT YOUR CARD — no card loaded: orange tint, breathing. */
-#start-btn.insert:disabled{background:#2c1f0e;border-color:rgba(242,160,61,.45);color:var(--orange);cursor:default;
-animation:btnGlowOrange 1.9s ease-in-out infinite;}
-@keyframes btnGlowOrange{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 6px 0 rgba(242,160,61,.32);}
-50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px 2px rgba(242,160,61,.75);}}
-@media (prefers-reduced-motion:reduce){#start-btn.insert:disabled{animation:none;}}
 @keyframes btnGlowRed{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 6px 0 rgba(242,85,90,.35);}
 50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 18px 2px rgba(242,85,90,.8);}}
 @keyframes btnGlowGreen{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 6px 0 rgba(53,201,139,.32);}
@@ -1272,12 +1266,21 @@ html,body{background:var(--page);}
 .drop-zone.dst-z{border-color:rgba(53,201,139,.28) !important;}
 .drop-zone.over.src-z{border-color:var(--red) !important;background:var(--red-d) !important;}
 .drop-zone.over.dst-z{border-color:var(--green) !important;background:var(--green-d) !important;}
-/* Nothing loaded yet: the empty zone is tinted, red for the cards,
-   green for the destinations, in the manner of Presto's RUNNING button. */
-.drop-zone.src-z.dz-empty:not(.over){background:rgba(242,85,90,.10) !important;border-color:rgba(242,85,90,.45) !important;}
-.drop-zone.dst-z.dz-empty:not(.over){background:rgba(53,201,139,.09) !important;border-color:rgba(53,201,139,.42) !important;}
-.drop-zone.src-z.dz-empty .dz-hint{color:#e7a0a2;}
-.drop-zone.dst-z.dz-empty .dz-hint{color:#8fd9b6;}
+/* The zone is tinted in every state, red for the cards, green for the
+   destinations, in the manner of Presto's RUNNING button. While its column is
+   empty it also breathes, which is the call to drop something there; once
+   something is loaded it stays still. */
+.drop-zone.src-z:not(.over){background:rgba(242,85,90,.10) !important;border-color:rgba(242,85,90,.45) !important;}
+.drop-zone.dst-z:not(.over){background:rgba(53,201,139,.09) !important;border-color:rgba(53,201,139,.42) !important;}
+.drop-zone.src-z .dz-hint{color:#e7a0a2;}
+.drop-zone.dst-z .dz-hint{color:#8fd9b6;}
+.drop-zone.src-z.dz-empty:not(.over){animation:dzBreathRed 2.4s ease-in-out infinite;}
+.drop-zone.dst-z.dz-empty:not(.over){animation:dzBreathGreen 2.4s ease-in-out infinite;}
+@keyframes dzBreathRed{0%,100%{box-shadow:0 0 0 0 rgba(242,85,90,0);}50%{box-shadow:0 0 22px 2px rgba(242,85,90,.38);}}
+@keyframes dzBreathGreen{0%,100%{box-shadow:0 0 0 0 rgba(53,201,139,0);}50%{box-shadow:0 0 22px 2px rgba(53,201,139,.34);}}
+@media (prefers-reduced-motion:reduce){.drop-zone.dz-empty{animation:none !important;}}
+.dz-browse{display:inline-flex;align-items:center;gap:7px;}
+.dz-bi{flex:0 0 auto;}
 
 /* 2. Le focus clavier a son propre repere : les regles de base posent
    outline:none, et la peau retire les bordures qui le porteraient. */
@@ -1559,6 +1562,7 @@ body.col-resizing *{cursor:col-resize !important;}
 .drop-zone.src-z .dz-ico{color:var(--red);}
 .drop-zone.dst-z .dz-ico{color:var(--green);}
 .drop-zone.dz-empty .dz-hint{flex:0 0 auto;font-size:16px;font-weight:600;color:var(--text) !important;}
+.drop-zone:not(.dz-empty) .dz-hint{font-weight:600;}
 .drop-zone:not(.dz-empty){padding:12px 14px;}
 
 /* ① Loaded cards. Folded: three lines. Unfolded: one setting per line. */

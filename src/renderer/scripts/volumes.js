@@ -616,12 +616,12 @@ function removeFromZone(z,p){
   if(z==='dst'){ scanCounter(false); refreshSessionLog(); }
 }
 
-// The two side columns: their count, their drop zone (large while the column
-// is empty, one line once something is loaded) and, on the right, the
+// The two side columns: their count, their drop zone (large and breathing while
+// the column is empty, one still line once something is loaded) and, on the right, the
 // destinations. The loaded cards themselves are drawn by renderSourceInfoCards.
 const ZONE_HINT = {
-  src: ['Insert or drop a card', '+ Insert or drop another card'],
-  dst: ['Drop a destination drive', '+ Drop another drive'],
+  src: ['Drop a card', 'Add a card'],
+  dst: ['Drop a destination', 'Add a destination'],
 };
 function renderZoneList(z){
   // Rows redrawn during an ingest must come back locked.

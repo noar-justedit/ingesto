@@ -82,17 +82,12 @@ function updateBtn(){
     else { p.classList.remove('resume'); p.innerHTML=PAUSE_SVG+' Pause'; }
   } else {
     b.classList.remove('danger');
-    // A permanent refusal is not said in a modal: it is read on the button you
-    // are trying to press. With no card or no destination, a START that is
-    // simply grey, with no tooltip, no title and no message, would be the one
-    // case where the software says nothing at all.
+    // With no card, the empty Sources zone breathes and says "Drop a card": the
+    // button stays a plain grey START so the instruction is not given twice.
+    // With a card but no destination, the button says what is still missing.
     const noSrc = S.sources.length===0, noDst = S.dests.length===0;
     b.disabled = noSrc || noDst;
-    // No card yet: the button says what to do, without
-    // the play icon, and breathes in orange until a card is there.
-    b.classList.toggle('insert', noSrc);
-    b.innerHTML = noSrc ? 'Insert your card'
-                : PLAY_SVG + (noDst ? ' Choose a destination' : ' Start Ingest');
+    b.innerHTML = PLAY_SVG + (!noSrc && noDst ? ' Choose a destination' : ' Start Ingest');
     p.style.display='none';
     S.paused=false;
     setPauseBadge(null);

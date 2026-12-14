@@ -138,7 +138,62 @@ console.log('\na destination shows the free space of its own drive');
   vm.runInContext([constOf('ZONE_HINT'), extractFn(REND, 'pathContains'), extractFn(REND, 'onVolume'), extractFn(REND, 'volumeOf'), extractFn(REND, 'renderZoneList')].join('\n'), c);
   c.renderZoneList('dst');
   ok(/6\.0 TB free/.test(list.innerHTML) && /width:25%/.test(list.innerHTML), 'RAID\'s free space and bar, not those of the system disk listed before it');
-  ok(els['dst-hint'].textContent === '+ Drop another drive' && els['dst-count'].textContent === '1', 'the zone offers another drive, the column counts one');
+  ok(els['dst-hint'].textContent === 'Add a destination' && els['dst-count'].textContent === '1', 'the zone offers to add a destination, the column counts one');
+}
+
+// ── The two drop zones ──────────────────────────────────────────────────────
+// Empty column: the zone is large, breathes and says "Drop a …". As soon as one
+// item is loaded: one still line saying "Add a …". Removing the last item
+// brings the empty state back.
+console.log('\nthe drop zones: empty, then loaded');
+{
+  const zone = () => ({ cls: new Set(), classList: { toggle(c, v){ v ? this.o.cls.add(c) : this.o.cls.delete(c); } }, init(){ this.classList.o = this; return this; } }).init();
+  const els = { 'src-zone': zone(), 'dst-zone': zone(), 'src-hint': {}, 'dst-hint': {}, 'src-count': {}, 'dst-count': {},
+                'dst-list': { innerHTML: '', querySelectorAll: () => [] } };
+  const S = { sources: [], dests: [], volumes: [] };
+  const c = vm.createContext({ S, document: { getElementById: id => els[id] || null }, window: { ingesto: { platform: 'darwin' } },
+    setTimeout(){}, applyIngestLock(){}, esc, destFolderLines: () => '', fmtSize: () => '', String, Number, Math });
+  vm.runInContext([constOf('ZONE_HINT'), extractFn(REND, 'pathContains'), extractFn(REND, 'onVolume'), extractFn(REND, 'volumeOf'), extractFn(REND, 'renderZoneList')].join('\n'), c);
+  c.renderZoneList('src'); c.renderZoneList('dst');
+  ok(els['src-zone'].cls.has('dz-empty') && els['src-hint'].textContent === 'Drop a card', 'no card: the Sources zone is empty and says "Drop a card"');
+  ok(els['dst-zone'].cls.has('dz-empty') && els['dst-hint'].textContent === 'Drop a destination', 'no destination: the Destinations zone is empty and says "Drop a destination"');
+  S.sources.push({ name: 'A001', path: '/Volumes/A001' }); c.renderZoneList('src');
+  ok(!els['src-zone'].cls.has('dz-empty') && els['src-hint'].textContent === 'Add a card', 'one card: the zone leaves its empty state and says "Add a card"');
+  ok(els['dst-zone'].cls.has('dz-empty'), 'the Destinations zone is not touched by a card');
+  S.dests.push({ name: 'RAID', path: '/Volumes/RAID' }); c.renderZoneList('dst');
+  ok(!els['dst-zone'].cls.has('dz-empty') && els['dst-hint'].textContent === 'Add a destination', 'one destination: "Add a destination"');
+  S.sources.length = 0; c.renderZoneList('src');
+  ok(els['src-zone'].cls.has('dz-empty') && els['src-hint'].textContent === 'Drop a card', 'the last card removed: back to the empty state');
+}
+
+// Breathing belongs to the empty state only; the red and green tints to every
+// state. Read from the stylesheet's last word on each zone.
+console.log('\nthe drop zones: colour and breathing');
+{
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = sel => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].split(',').some(x => x.trim() === sel)).map(m => m[2]);
+  const animated = sel => rules(sel).some(b => /animation:\s*dzBreath/.test(b));
+  ok(animated('.drop-zone.src-z.dz-empty:not(.over)') && animated('.drop-zone.dst-z.dz-empty:not(.over)'), 'an empty zone breathes, red for the cards, green for the destinations');
+  ok(![...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(m => /animation:\s*dzBreath/.test(m[2]) && !/dz-empty/.test(m[1])), 'nothing else breathes: a loaded zone is still');
+  ok(rules('.drop-zone.src-z:not(.over)').some(b => /rgba\(242,85,90/.test(b)) && rules('.drop-zone.dst-z:not(.over)').some(b => /rgba\(53,201,139/.test(b)), 'the tints hold whether the zone is empty or not');
+  ok(/@media \(prefers-reduced-motion:reduce\)\{\.drop-zone\.dz-empty\{animation:none/.test(css), 'no breathing when the system asks for reduced motion');
+}
+
+// ── START with nothing to start ─────────────────────────────────────────────
+console.log('\nthe START button before an ingest');
+{
+  const btn = () => ({ disabled: false, innerHTML: '', style: {}, cls: new Set(), init(){ const o = this; this.classList = { add(c){ o.cls.add(c); }, remove(c){ o.cls.delete(c); }, toggle(c, v){ v ? o.cls.add(c) : o.cls.delete(c); } }; return this; } }).init();
+  const els = { 'start-btn': btn(), 'pause-btn': btn(), 'pause-badge': { style: {} }, 'pause-badge-txt': {} };
+  const S = { copying: false, paused: false, sources: [], dests: [] };
+  const c = vm.createContext({ S, document: { getElementById: id => els[id] || null }, PLAY_SVG: '<svg/>', PAUSE_SVG: '', STOP_SVG: '' });
+  vm.runInContext([extractFn(REND, 'setPauseBadge'), extractFn(REND, 'updateBtn')].join('\n'), c);
+  const b = els['start-btn'];
+  c.updateBtn();
+  ok(b.disabled && /Start Ingest/.test(b.innerHTML) && !/Insert/i.test(b.innerHTML) && b.cls.size === 0, 'no card: a plain grey START, the empty zone gives the instruction');
+  S.sources.push({}); c.updateBtn();
+  ok(b.disabled && /Choose a destination/.test(b.innerHTML), 'a card but no destination: the button names what is missing');
+  S.dests.push({}); c.updateBtn();
+  ok(!b.disabled && /Start Ingest/.test(b.innerHTML), 'a card and a destination: START is live');
 }
 
 // ── The Folder card ─────────────────────────────────────────────────────────

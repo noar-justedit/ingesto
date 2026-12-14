@@ -2,6 +2,18 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.20.0 (2026-12-14)
+Changed
+- New app icon, on a black background like the other just edit apps: three
+  cards in a fan going into a drive whose green bar shows the copy.
+- The drop zones read "Drop a card" and "Drop a destination" while their
+  column is empty, and breathe (red for the cards, green for the
+  destinations). Once something is loaded they read "Add a card" and "Add a
+  destination", keep their colour and stay still.
+- The Browse buttons have a folder icon.
+- The orange "Insert your card" button is gone: it said the same thing as
+  the empty Sources zone. With no card, START stays grey.
+
 ## 2.19.0 (2026-12-09)
 Changed
 - During an ingest, a card going to several destinations no longer fills
