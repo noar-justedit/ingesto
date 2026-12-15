@@ -2,7 +2,7 @@
 // performCopyMulti() is the whole run, phase by phase.
 'use strict';
 
-const { ctl, pauseGate, resetPausedMs } = require('./run-control');
+const { ctl, pauseGate, resetPausedMs, readHold } = require('./run-control');
 const { FAILED_SUFFIX, OS_LITTER_DIRS, PART_SUFFIX, copyFanOut, fsyncFile, holdsForeignContent, probeCacheEviction, stillBeingWritten, sweepPartFiles } = require('./copy-io');
 const { fmtBytes, freeName } = require('./util');
 const { countClips } = require('./clips');
@@ -1026,7 +1026,7 @@ async function verifyEachDestination(run, pass) {
         if (ctl.cancelCopy) return;
         await pauseGate();
         if (ctl.cancelCopy) return;
-        let okv=false;
+        let okv=false, counted=0;
         try {
           if (isPro || isSecure) {
             // Evict this destination file's cached pages first, so the
@@ -1039,7 +1039,10 @@ async function verifyEachDestination(run, pass) {
             // read-back may come from RAM, and coldVerify must say so.
             try { if (!nocache.purgeFileCache(c.dest)) r._purgeFails = (r._purgeFails||0) + 1; }
             catch(_) { r._purgeFails = (r._purgeFails||0) + 1; }
-            if (await hashPro(c.dest,laneHasher) !== c.srcHash) throw new Error(isPro?'checksum mismatch':'xxHash mismatch');
+            // Progress is counted chunk by chunk: a clip of tens of GB would
+            // otherwise leave every bar still until it is read to the end.
+            const onBytes = n => { counted += n; pass.verifiedBytes += n; pass.passBytes += n; r._vBytes += n; emitDest(r, c.rel, false); };
+            if (await hashPro(c.dest, laneHasher, { onBytes, hold: readHold }) !== c.srcHash) throw new Error(isPro?'checksum mismatch':'xxHash mismatch');
           } else {
             // Two reads, and they are not the same side. A source file that
             // vanished mid-run must not be blamed on the drive.
@@ -1058,6 +1061,8 @@ async function verifyEachDestination(run, pass) {
           }
           okv=true;
         } catch(e){
+          // Cancelled in the middle of the file: nothing was learnt about it.
+          if (e && e.cancelled) return;
           // A verify mismatch is a DESTINATION failure: the card gave the
           // same bytes, the drive gave back something else.
           r.errors++; r.errorList.push({file:c.rel,error:e.message,phase:'verify',
@@ -1091,8 +1096,11 @@ async function verifyEachDestination(run, pass) {
           r.copiedForSentinel.push({ p:c.rel.replace(/\\/g,'/'), s:c.size, m:Math.floor(c.mtimeMs/1000), ...(c.destRel&&c.destRel!==c.rel?{d:c.destRel}:{}) });
           if (isPro || isSecure) r.cksumEntries.push({ rel:c.destRel||c.rel, hash:c.srcHash, size:c.size, mtimeMs:c.mtimeMs });
         }
-        pass.verifiedBytes+=c.size; pass.passBytes+=c.size; pass.verifiedFiles++;
-        r._vBytes += c.size;
+        // The bytes not yet counted (all of them in SIZE CHECK, the rest of a
+        // file whose read failed): the file always counts for its size.
+        const rest = c.size - counted;
+        pass.verifiedBytes+=rest; pass.passBytes+=rest; pass.verifiedFiles++;
+        r._vBytes += rest;
         emitDest(r, c.rel, r._vBytes >= r._vTotal);
       }
       // This destination is finished: say so even if the throttle just ate
@@ -1132,10 +1140,12 @@ async function rereadCard(run, pass) {
       if (!list) { list = []; writtenOk.set(x.rel, list); }
       if (!list.includes(r)) list.push(r);
     }
+    let lastSrcEmit = 0;
     for (const c of srcByRel.values()) {
       if (ctl.cancelCopy) break;
       await pauseGate();
       if (ctl.cancelCopy) break;
+      let counted = 0;
       // Only meaningful if at least one destination wrote this file OK
       const holders = R.filter(r => (writtenOk.get(c.rel) || []).includes(r));
       if (holders.length) {
@@ -1151,8 +1161,13 @@ async function rereadCard(run, pass) {
           let purged = false;
           try { purged = nocache.purgeFileCache(c.src); } catch(_) {}
           if (!purged) run.dblPurgeFails++;
-          try { stable = (await hashPro(c.src, hasher, { stallMs: SOURCE_STALL_MS }) === c.srcHash); }
-          catch(e){ stable=false; if (e && e.stalled) silent = run.sourceStalled = e; }
+          let cancelled = false;
+          const onBytes = n => { counted += n; pass.verifiedBytes += n; pass.passBytes += n;
+                                 const now = Date.now(); if (now - lastSrcEmit >= 100) { lastSrcEmit = now; emit(c.rel,'source',0,destNames); } };
+          try { stable = (await hashPro(c.src, hasher, { stallMs: SOURCE_STALL_MS, onBytes, hold: readHold }) === c.srcHash); }
+          catch(e){ stable=false; if (e && e.cancelled) cancelled = true; else if (e && e.stalled) silent = run.sourceStalled = e; }
+          // Cancelled in the middle of the file: nothing was learnt about it.
+          if (cancelled) break;
         }
         for (const r of holders) {
           if (silent) {
@@ -1171,7 +1186,8 @@ async function rereadCard(run, pass) {
           }
         }
       }
-      pass.verifiedBytes+=c.size; pass.passBytes+=c.size; pass.verifiedFiles++;
+      const rest = c.size - counted;
+      pass.verifiedBytes+=rest; pass.passBytes+=rest; pass.verifiedFiles++;
       emit(c.rel,'source',0,destNames);
     }
     run.tV2End = Date.now(); run.pausedAtV2End = ctl.pausedMs;

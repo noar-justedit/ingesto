@@ -298,7 +298,11 @@ While a copy runs, the centre column shows the queue:
 - live figures under the header: current file, files and data remaining, speed
   with its throughput graph, time remaining (estimated per phase), errors.
 
-**Pause** and **Cancel** stay available throughout. Everything else — the card
+**Pause** and **Cancel** stay available throughout. During the copy, Pause
+finishes the file being copied, then waits. While ingesto reads back (the
+verification and the card re-read), it stops at once, even in the middle of a
+large clip, and the bars move all along a clip instead of jumping at its end.
+Everything else — the card
 list, the destinations, the folder template, the counter, the copy mode — is
 locked for the length of the run, and the values are captured when you press
 Start, so nothing touched afterwards can reach a copy already in flight.

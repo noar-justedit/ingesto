@@ -23,7 +23,9 @@ async function startVerifyFolder(){
   document.getElementById('verify-progress-ov').classList.add('open');
   if(_verifyProgressUnsub) _verifyProgressUnsub();
   _verifyProgressUnsub = window.ingesto.onVerifyProgress(d=>{
-    const frac = d.total ? d.index/d.total : 0;
+    // In bytes when the main process gives them (they move inside a large
+    // file), else in files.
+    const frac = d.totalBytes ? Math.min(1, d.bytes/d.totalBytes) : (d.total ? d.index/d.total : 0);
     ring.style.strokeDashoffset=(VF_RING_C*(1-frac)).toFixed(1);
     document.getElementById('vf-pct').textContent=Math.round(frac*100)+'%';
     document.getElementById('vf-file').textContent=d.currentFile||'';

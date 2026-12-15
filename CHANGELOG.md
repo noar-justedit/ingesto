@@ -2,6 +2,24 @@
 
 All notable changes to ingesto. Versions before 2.5.5 are not listed here.
 
+## 2.20.1 (2026-12-15)
+Fixed
+- During the verification and the card re-read, the progress, the speed and
+  the remaining time no longer stand still while a large clip is read back:
+  they move as the clip is read, as during the copy. Before, they moved only
+  once a whole file was read, which on a card of large clips could look like
+  a stall for minutes. Reported by Manuel López.
+- Pause during the verification and the card re-read takes effect at once,
+  even in the middle of a clip, instead of at the end of the file. Cancel too.
+  During the copy, Pause still finishes the file being copied.
+- Verify (re-check a folder): the progress moves inside a large file, and
+  Cancel stops at once.
+
+Changed
+- PRO settings take the colours of the steps they govern: the checksum
+  algorithm is blue like VERIFYING, Card re-read violet like CARD RE-READ.
+  Suggested by Manuel López.
+
 ## 2.20.0 (2026-12-14)
 Changed
 - New app icon, on a black background like the other just edit apps: three

@@ -243,8 +243,11 @@ const keepAlive = setInterval(() => {}, 1000);
     let err = null;
     try { await orHang(ctx.hashPro('SILENT:2', fakeHasher(), { stallMs: 200 }), 3000); } catch (e) { err = e; }
     ok(err && err.stalled === true, 'a card re-read that goes silent ends with "the card stopped answering"');
-    const watched = /if \(opts && opts\.stallMs\) stallWatch\(s,/.test(extractFn('hashPro'));
-    ok(watched, 'only when asked to: the destination read-back passes no deadline');
+    // The same silent read without stallMs (a destination read-back): no
+    // deadline, it is still waiting well past the card's 200 ms.
+    let err2 = null;
+    try { await orHang(ctx.hashPro('SILENT:2', fakeHasher()), 800); } catch (e) { err2 = e; }
+    ok(err2 && !err2.stalled && /still waiting/.test(err2.message), 'only when asked to: the destination read-back passes no deadline');
   }
 
   console.log('\nthe engine, on a card that stops answering (real ingest, deadline shortened)');

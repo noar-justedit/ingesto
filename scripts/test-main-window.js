@@ -179,6 +179,21 @@ console.log('\nthe drop zones: colour and breathing');
   ok(/@media \(prefers-reduced-motion:reduce\)\{\.drop-zone\.dz-empty\{animation:none/.test(css), 'no breathing when the system asks for reduced motion');
 }
 
+// Each PRO setting wears the colour of the step it governs in the queue:
+// the checksum algorithm the verification (blue), Card re-read the card
+// re-read (violet).
+console.log('\nthe PRO settings take the colours of their steps');
+{
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
+  const last = sel => { let v = null; for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (m[1].split(',').some(x => x.trim() === sel)) { const b = /background:([^;}]+)/.exec(m[2]) || /(?:^|;)color:([^;}]+)/.exec(m[2]); if (b) v = b[1].trim(); } return v; };
+  const algos = [...html.matchAll(/<label class="([^"]*)"><input data-js="algo-[^"]+"/g)].map(m => m[1]);
+  ok(algos.length === 3 && algos.every(c => /\bsw-verify\b/.test(c)), 'the three algorithm switches are verification switches');
+  ok(/<label class="[^"]*\bsw-reread\b[^"]*"><input type="checkbox" aria-label="Card re-read" id="pro-dr-toggle"/.test(html), 'the Card re-read switch is a re-read switch');
+  ok(last('.switch.sw-verify input:checked + .slider') === 'var(--blue)' && last('.pa-item.on .pa-cap') === 'var(--blue)', 'algorithm on: blue, like VERIFYING');
+  ok(last('.switch.sw-reread input:checked + .slider') === 'var(--pro)' && last('.pa-item-dr.on .pa-cap') === 'var(--pro)', 'Card re-read on: violet, like CARD RE-READ');
+}
+
 // ── START with nothing to start ─────────────────────────────────────────────
 console.log('\nthe START button before an ingest');
 {

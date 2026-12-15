@@ -135,26 +135,48 @@ async function verifyFolder(event, destPath, run) {
   const onDiskFiles = scanDirFiles(destPath);
   const absByRel = new Map(onDiskFiles.map(f => [f.rel, f.abs]));
 
+  // Progress is in bytes, sent while a file is being read (at most every
+  // 100 ms): a folder of a few large clips would otherwise sit at the same
+  // figure for minutes. Sizes are read once, up front.
+  const sizeOf = (abs) => { try { return fs.statSync(abs).size; } catch(_) { return 0; } };
+  const plan = manifest.entries.map(entry => {
+    const abs = absByRel.get(entry.rel) || path.join(destPath, entry.rel);
+    const inside = pathContains(destPath, abs);
+    return { entry, abs, inside, size: inside ? sizeOf(abs) : 0 };
+  });
+  const totalBytes = plan.reduce((a, x) => a + x.size, 0);
+  let doneBytes = 0, lastSent = 0;
+  const progress = (index, currentFile, force) => {
+    const now = Date.now();
+    if (!force && now - lastSent < 100) return;
+    lastSent = now;
+    event.sender.send('verify-progress', { index, total, currentFile, bytes: doneBytes, totalBytes });
+  };
+  // Cancel abandons the file being read instead of waiting for its end.
+  const hold = { pending: () => run.canceled, wait: async () => true };
+
   for (let i=0; i<total; i++) {
     if (run.canceled) break;
-    const entry = manifest.entries[i];
-    const abs = absByRel.get(entry.rel) || path.join(destPath, entry.rel);
+    const { entry, abs, inside, size } = plan[i];
     // A manifest is data, not trust: never hash a path that escapes the folder.
-    if (!pathContains(destPath, abs)) { corrupted.push(entry.rel); event.sender.send('verify-progress', { index:i+1, total, currentFile:entry.rel }); continue; }
+    if (!inside) { corrupted.push(entry.rel); progress(i+1, entry.rel, true); continue; }
+    let counted = 0;
     if (!fs.existsSync(abs)) {
       missing.push(entry.rel);
     } else {
       try {
-        const digest = await hashPro(abs, hasher);
+        const onBytes = (n) => { counted += n; doneBytes += n; progress(i, entry.rel, false); };
+        const digest = await hashPro(abs, hasher, { onBytes, hold });
         // Normalize before comparing: checksum lists written by ingesto ≤ 2.0.2
         // in SECURE mode omit leading zeros (15-char hashes), while hash-wasm
         // always emits the full padded form. Same value, different text.
         const norm = h => String(h).toLowerCase().replace(/^0+(?=.)/, '');
         if (norm(digest) === norm(entry.hash)) matched.push(entry.rel);
         else corrupted.push(entry.rel);
-      } catch(_) { corrupted.push(entry.rel); }
+      } catch(e) { if (e && e.cancelled) break; corrupted.push(entry.rel); }
     }
-    event.sender.send('verify-progress', { index:i+1, total, currentFile:entry.rel });
+    doneBytes += size - counted;
+    progress(i+1, entry.rel, true);
   }
 
   // Extra files: present on disk, not referenced by the manifest, and not an

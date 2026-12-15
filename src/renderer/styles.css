@@ -154,11 +154,11 @@ backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) sat
 .pa-ck{display:flex;align-items:center;gap:20px;flex:0 0 auto;}
 .pa-cap{font-size:13px;color:var(--text3);letter-spacing:.01em;line-height:1.2;
 white-space:nowrap;transition:color .12s;}
-.pa-item.on .pa-cap{color:var(--pro);font-weight:700;}
-.pa-item-dr.on .pa-cap{color:var(--green);font-weight:700;}
-/* Violet variant — the PRO accent — instead of the app's usual green */
-.switch.sw-pro input:checked + .slider{background:var(--pro-d);border-color:rgba(168,128,255,.55);}
-.switch.sw-pro input:checked + .slider::before{background:var(--pro);}
+/* Each PRO setting takes the colour of the step it governs in the ingest
+   queue: the checksum algorithm the verification (blue), Card re-read the
+   card re-read (violet). */
+.pa-item.on .pa-cap{color:var(--blue);font-weight:700;}
+.pa-item-dr.on .pa-cap{color:var(--pro);font-weight:700;}
 .pa-item .info-btn{width:14px;height:14px;margin-left:-3px;}
 .pa-item .info-btn svg{width:14px;height:14px;}
 /* PRO warning modal */
@@ -1127,8 +1127,8 @@ html,body{background:var(--page);}
 .switch .slider::before{background:#5c6270;}
 .switch input:checked + .slider{background:var(--green);border:none;box-shadow:none;}
 .switch input:checked + .slider::before{background:#fff;}
-.switch.sw-pro input:checked + .slider{background:var(--pro);}
-.switch.sw-pro input:checked + .slider::before{background:#fff;}
+.switch.sw-verify input:checked + .slider{background:var(--blue);}
+.switch.sw-reread input:checked + .slider{background:var(--pro);}
 .switch .slider.ff-mixed{background:var(--ins);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);}
 .set-sub-lbl{white-space:nowrap;}
 
